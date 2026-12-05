@@ -280,13 +280,130 @@ export const inputDefinition: ComponentDefinition = {
   ]
 };
 
+export const kpiDefinition: ComponentDefinition = {
+  type: "kpi",
+  name: "KPI",
+  category: "content",
+  description: "Single metric value card backed by bound data rows.",
+  allowChildren: false,
+  dataBinding: ["rows"],
+  properties: [
+    {
+      name: "label",
+      type: "string",
+      label: "Label",
+      defaultValue: ""
+    },
+    {
+      name: "value",
+      type: "string",
+      label: "Value",
+      defaultValue: ""
+    },
+    {
+      name: "valueField",
+      type: "string",
+      label: "Value Field",
+      defaultValue: ""
+    },
+    {
+      name: "format",
+      type: "select",
+      label: "Format",
+      defaultValue: "number",
+      choices: ["number", "currency", "percent"] as const
+    }
+  ]
+};
+
+export const barChartDefinition: ComponentDefinition = {
+  type: "bar-chart",
+  name: "Bar Chart",
+  category: "content",
+  description: "Vertical bar chart rendered from bound data rows.",
+  allowChildren: false,
+  dataBinding: ["rows"],
+  properties: [
+    {
+      name: "title",
+      type: "string",
+      label: "Title",
+      defaultValue: ""
+    },
+    {
+      name: "xField",
+      type: "string",
+      label: "X Field",
+      defaultValue: ""
+    },
+    {
+      name: "yField",
+      type: "string",
+      label: "Y Field",
+      defaultValue: ""
+    },
+    {
+      name: "format",
+      type: "select",
+      label: "Format",
+      defaultValue: "number",
+      choices: ["number", "currency", "percent"] as const
+    },
+    {
+      name: "color",
+      type: "color",
+      label: "Bar Color",
+      defaultValue: "#2563eb"
+    }
+  ]
+};
+
+export const lineChartDefinition: ComponentDefinition = {
+  type: "line-chart",
+  name: "Line Chart",
+  category: "content",
+  description: "Line chart rendered from bound data rows.",
+  allowChildren: false,
+  dataBinding: ["rows"],
+  properties: [
+    {
+      name: "title",
+      type: "string",
+      label: "Title",
+      defaultValue: ""
+    },
+    {
+      name: "xField",
+      type: "string",
+      label: "X Field",
+      defaultValue: ""
+    },
+    {
+      name: "yFields",
+      type: "string",
+      label: "Y Fields",
+      defaultValue: ""
+    },
+    {
+      name: "format",
+      type: "select",
+      label: "Format",
+      defaultValue: "number",
+      choices: ["number", "currency", "percent"] as const
+    }
+  ]
+};
+
 /** All sample component definitions. */
 export const sampleDefinitions: readonly ComponentDefinition[] = [
   cardDefinition,
   buttonDefinition,
   textDefinition,
   dropdownDefinition,
-  inputDefinition
+  inputDefinition,
+  kpiDefinition,
+  barChartDefinition,
+  lineChartDefinition
 ];
 
 /** Registers all sample definitions on the supplied registry. */

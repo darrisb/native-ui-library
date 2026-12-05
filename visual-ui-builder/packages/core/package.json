@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsc --build",
     "typecheck": "tsc --noEmit",
-    "test": "node dist/__tests__/action-contract.test.js"
+    "test": "node dist/__tests__/action-contract.test.js && node dist/__tests__/chart-definitions.test.js"
   },
   "files": [
     "dist"
