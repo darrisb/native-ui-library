@@ -7,6 +7,7 @@ export {
   registerCard,
   registerDropdown,
   registerInput,
+  registerKpi,
   registerNativeComponents,
   registerText,
 } from "./register-native-components.js";
