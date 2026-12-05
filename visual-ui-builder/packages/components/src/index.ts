@@ -3,6 +3,14 @@ export { UICard, registerUICard } from "./card/ui-card.js";
 export { UIText, registerUIText } from "./text/ui-text.js";
 export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
+export {
+  formatCategory,
+  formatValue,
+  niceTicks,
+  parseRows,
+  toNumber,
+  type ChartValueFormat,
+} from "./chart/chart-data.js";
 
 export {
   getNativeComponentRegistry,
