@@ -355,6 +355,31 @@ test("A missing value breaks the line into two segments", () => {
   );
 });
 
+test("A field with no numeric values still draws its path", () => {
+  const element = createLineChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-fields", "thisYear,lastYear");
+  element.setAttribute(
+    "data-bound-rows",
+    '[{"month":"Jan","thisYear":10,"lastYear":null},{"month":"Feb","thisYear":14,"lastYear":"n/a"}]'
+  );
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  const paths = findPaths(svg!);
+  assertEqual(paths.length, 2, "Expected one path per y-field.");
+  assertEqual(
+    paths[1].getAttribute("d"),
+    "",
+    "Expected the missing field to keep empty path data."
+  );
+  assertEqual(
+    paths[1].getAttribute("stroke"),
+    "#16a34a",
+    "Expected the missing field's path to keep its line color."
+  );
+  assertEqual(findCircles(svg!).length, 2, "Expected circles only for points.");
+});
+
 test("A single y-field shows no legend", () => {
   const element = createLineChart();
   element.setAttribute("x-field", "month");

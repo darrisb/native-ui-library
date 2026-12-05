@@ -341,13 +341,13 @@ export class UILineChart extends HTMLElement {
         drawing = true;
       }
 
-      if (d !== "") {
-        const path = document.createElementNS(SVG_NAMESPACE, "path");
-        path.setAttribute("d", d);
-        path.setAttribute("stroke", color);
-        path.setAttribute("class", "line");
-        this.svgElement.appendChild(path);
-      }
+      // One path per y-field, even when every value is missing so the path
+      // stays drawable but empty.
+      const path = document.createElementNS(SVG_NAMESPACE, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("stroke", color);
+      path.setAttribute("class", "line");
+      this.svgElement.appendChild(path);
 
       // A small circle at every drawn point, with a hover tooltip.
       for (const point of lines[fieldIndex]) {
