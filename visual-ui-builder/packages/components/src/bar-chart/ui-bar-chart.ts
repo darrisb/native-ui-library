@@ -1,11 +1,13 @@
 import {
-  formatCategory,
-  formatValue,
-  niceTicks,
-  parseRows,
-  toNumber,
-  type ChartValueFormat,
-} from "../chart/chart-data.js";
+  createValueAxis,
+  drawValueAxisGrid,
+  parseFormat,
+  round,
+  categoryLabel,
+  SVG_NAMESPACE,
+} from "../chart/axis.js";
+import { applyChartStatus } from "../chart/state.js";
+import { parseRows, toNumber, formatValue } from "../chart/chart-data.js";
 
 const barChartStyles = `
 :host {
@@ -71,7 +73,10 @@ svg {
 }
 `;
 
-const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+/** Tooltip text for a bar; omits the category part when there is no label. */
+function tooltipText(category: string, formatted: string): string {
+  return category === "" ? formatted : `${category}: ${formatted}`;
+}
 
 /** Fixed drawing surface; the svg scales to the host width via viewBox. */
 const VIEW_WIDTH = 600;
@@ -87,41 +92,6 @@ const MARGIN_BOTTOM = 40;
 const MAX_BARS = 24;
 
 const DEFAULT_BAR_COLOR = "#2563eb";
-
-const EMPTY_VALUE = "\u2014";
-const LOADING_VALUE = "\u2026";
-
-function parseFormat(value: string | null): ChartValueFormat {
-  if (value === "currency" || value === "percent") {
-    return value;
-  }
-  return "number";
-}
-
-/** Rounds a coordinate so attribute strings stay short and stable. */
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-/** Resolves the category label for a row, or "" when there is nothing to show. */
-function categoryLabel(
-  row: Record<string, unknown>,
-  xField: string | null
-): string {
-  if (xField === null || xField === "") {
-    return "";
-  }
-  const raw = row[xField];
-  if (raw === undefined || raw === null || raw === "") {
-    return "";
-  }
-  return formatCategory(raw);
-}
-
-/** Tooltip text for a bar; omits the category part when there is no label. */
-function tooltipText(category: string, formatted: string): string {
-  return category === "" ? formatted : `${category}: ${formatted}`;
-}
 
 interface BarPoint {
   readonly category: string;
@@ -219,32 +189,16 @@ export class UIBarChart extends HTMLElement {
     this.titleElement.textContent = title;
     this.svgElement.setAttribute("aria-label", title);
 
-    const status = this.getAttribute("data-ds-status");
-    const errorText = this.getAttribute("data-ds-error");
+    const shouldRender = applyChartStatus({
+      element: this,
+      statusElement: this.statusElement,
+      errorElement: this.errorElement,
+      hideChart: () => this.clearChart(),
+    });
 
-    this.errorElement.textContent = "";
-
-    if (status === "loading") {
-      this.statusElement.textContent = LOADING_VALUE;
-      this.clearChart();
-      return;
+    if (shouldRender) {
+      this.renderChart();
     }
-
-    if (status === "error") {
-      this.statusElement.textContent = EMPTY_VALUE;
-      this.errorElement.textContent = errorText ?? "";
-      this.clearChart();
-      return;
-    }
-
-    if (status === "empty") {
-      this.statusElement.textContent = EMPTY_VALUE;
-      this.clearChart();
-      return;
-    }
-
-    this.statusElement.textContent = "";
-    this.renderChart();
   }
 
   /** Hides the svg and drops its contents while a status replaces it. */
@@ -281,51 +235,25 @@ export class UIBarChart extends HTMLElement {
     const truncated = rowCount > MAX_BARS;
     const bars = truncated ? points.slice(0, MAX_BARS) : points;
 
-    // The axis always includes 0 so positive and negative values share a
-    // baseline; without numeric rows the axis still renders around 0.
-    let smallest = Infinity;
-    let largest = -Infinity;
-    for (const point of points) {
-      smallest = Math.min(smallest, point.value);
-      largest = Math.max(largest, point.value);
-    }
-    const ticks = niceTicks(
-      Math.min(0, smallest === Infinity ? 0 : smallest),
-      Math.max(0, largest === -Infinity ? 0 : largest)
-    );
-
     const plotLeft = MARGIN_LEFT;
     const plotRight = VIEW_WIDTH - MARGIN_RIGHT;
     const plotTop = MARGIN_TOP;
     const plotBottom = VIEW_HEIGHT - MARGIN_BOTTOM;
 
-    // Fall back to the raw range if niceTicks cannot produce a scale.
-    const lo = ticks.length > 0 ? ticks[0] : Math.min(0, smallest);
-    const hi = ticks.length > 0 ? ticks[ticks.length - 1] : Math.max(0, largest);
-    const span = hi > lo ? hi - lo : 1;
-    const yOf = (value: number): number =>
-      plotBottom - ((value - lo) / span) * (plotBottom - plotTop);
+    const axis = createValueAxis(
+      points.map((point) => point.value),
+      plotTop,
+      plotBottom
+    );
+    const { yOf } = axis;
 
     // Light horizontal grid line plus a formatted value label per tick; the
     // line at 0 doubles as the baseline.
-    for (const tick of ticks) {
-      const y = round(yOf(tick));
-      const line = document.createElementNS(SVG_NAMESPACE, "line");
-      line.setAttribute("x1", String(plotLeft));
-      line.setAttribute("x2", String(plotRight));
-      line.setAttribute("y1", String(y));
-      line.setAttribute("y2", String(y));
-      line.setAttribute("class", tick === 0 ? "baseline" : "grid-line");
-      this.svgElement.appendChild(line);
-
-      const label = document.createElementNS(SVG_NAMESPACE, "text");
-      label.setAttribute("x", String(plotLeft - 8));
-      label.setAttribute("y", String(y + 4));
-      label.setAttribute("text-anchor", "end");
-      label.setAttribute("class", "axis-label");
-      label.textContent = formatValue(tick, format);
-      this.svgElement.appendChild(label);
-    }
+    drawValueAxisGrid(this.svgElement, axis, {
+      format,
+      left: plotLeft,
+      right: plotRight,
+    });
 
     // One rect per bar in data order, hanging from the baseline so negative
     // values draw below it, plus its category label and hover tooltip.

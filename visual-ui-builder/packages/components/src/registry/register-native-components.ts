@@ -6,6 +6,7 @@ import { registerUICard } from "../card/ui-card.js";
 import { registerText } from "../text/register-text.js";
 import { registerKpi } from "../kpi/register-kpi.js";
 import { registerBarChart } from "../bar-chart/register-bar-chart.js";
+import { registerLineChart } from "../line-chart/register-line-chart.js";
 import {
   getNativeComponentRegistry,
   NativeComponentRegistry,
@@ -18,6 +19,7 @@ export {
   registerKpi,
   registerText,
   registerBarChart,
+  registerLineChart,
 };
 
 /**
@@ -44,7 +46,8 @@ export function registerCard(
 /**
  * Registers all native components supported by this package.
  *
- * Currently registers Card, Text, Button, Dropdown, Input, KPI, and Bar Chart. Other
+ * Currently registers Card, Text, Button, Dropdown, Input, KPI, Bar Chart, and
+ * Line Chart. Other
  * components will be added here as their native implementations are introduced.
  *
  * @param metadataRegistry Core metadata registry for component definitions.
@@ -61,4 +64,5 @@ export function registerNativeComponents(
   registerInput(metadataRegistry, nativeRegistry);
   registerKpi(metadataRegistry, nativeRegistry);
   registerBarChart(metadataRegistry, nativeRegistry);
+  registerLineChart(metadataRegistry, nativeRegistry);
 }

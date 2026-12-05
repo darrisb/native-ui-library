@@ -11,4 +11,5 @@ export {
   registerNativeComponents,
   registerText,
   registerBarChart,
+  registerLineChart,
 } from "./register-native-components.js";
