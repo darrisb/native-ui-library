@@ -134,7 +134,12 @@ function niceStep(rawStep: number): number {
     return 1;
   }
   const exponent = Math.floor(Math.log10(rawStep));
-  const magnitude = Math.pow(10, exponent);
+  let magnitude = Math.pow(10, exponent);
+  // Math.pow underflows to 0 for exponents below -323; the smallest positive
+  // double keeps denormal step sizes usable.
+  if (magnitude === 0) {
+    magnitude = Number.MIN_VALUE;
+  }
   const normalized = rawStep / magnitude;
 
   let factor: number;
@@ -201,16 +206,34 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   const intervals = Math.max(1, Math.floor(count));
 
   // A zero-width range is padded with one magnitude of breathing room so the
-  // normal pipeline still yields several round ticks.
+  // normal pipeline still yields several round ticks. Widening away from
+  // zero overflows past the largest finite double for magnitudes near
+  // Number.MAX_VALUE, so when the padded bounds are not finite the range
+  // widens toward zero only.
   let range = hi - lo;
   if (range === 0) {
     const pad = Math.abs(lo) || 1;
-    lo -= pad;
-    hi += pad;
+    const paddedLo = lo - pad;
+    const paddedHi = hi + pad;
+    if (
+      Number.isFinite(paddedLo) &&
+      Number.isFinite(paddedHi) &&
+      paddedHi > paddedLo
+    ) {
+      lo = paddedLo;
+      hi = paddedHi;
+    } else if (lo < 0) {
+      hi = lo + pad / 2;
+    } else {
+      lo = hi - pad / 2;
+    }
     range = hi - lo;
   }
 
-  const step = niceStep(range / intervals);
+  // `range / intervals` can underflow to 0 for denormal ranges; deriving the
+  // step from the range itself keeps tiny windows multi-tick.
+  const rawStep = range / intervals;
+  const step = niceStep(rawStep === 0 && range > 0 ? range : rawStep);
   if (step <= 0) {
     return [];
   }
@@ -225,8 +248,15 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
     if (ticks.length >= maxTicks) {
       return [];
     }
+    const raw = index * step;
+    if (!Number.isFinite(raw)) {
+      // Only a boundary tick can overflow, and only for magnitudes near
+      // ±Number.MAX_VALUE; clamp it so the axis still covers the data.
+      ticks.push(raw > 0 ? Number.MAX_VALUE : -Number.MAX_VALUE);
+      continue;
+    }
     // Round away floating point dust from index * step (0.30000000000000004).
-    ticks.push(Number((index * step).toPrecision(12)));
+    ticks.push(Number(raw.toPrecision(12)));
   }
   return ticks;
 }
@@ -248,12 +278,40 @@ const MONTH_NAMES = [
 ] as const;
 
 /**
+ * Number of days in a calendar month, accounting for leap years.
+ * Used by {@link formatCategory}; not exported as part of the component
+ * contract.
+ */
+function daysInMonth(year: number, month: number): number {
+  switch (month) {
+    case 1:
+    case 3:
+    case 5:
+    case 7:
+    case 8:
+    case 10:
+    case 12:
+      return 31;
+    case 4:
+    case 6:
+    case 9:
+    case 11:
+      return 30;
+    default: {
+      const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      return leap ? 29 : 28;
+    }
+  }
+}
+
+/**
  * Formats a category axis label.
  *
  * ISO date strings like `"2026-03-01"` (optionally followed by a time part)
  * render as `"Mar 2026"`; month parsing is done on the string itself rather
- * than via `Date` so timezone offsets cannot shift the month. Everything
- * else falls back to `String(value)`.
+ * than via `Date` so timezone offsets cannot shift the month. The full
+ * calendar date is validated — including day ranges and leap years — so
+ * impossible dates like `"2026-02-31"` fall back to `String(value)`.
  *
  * @param value The raw category value from a row.
  */
@@ -261,8 +319,15 @@ export function formatCategory(value: unknown): string {
   if (typeof value === "string") {
     const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(value);
     if (match) {
+      const year = Number(match[1]);
       const month = Number(match[2]);
-      if (month >= 1 && month <= 12) {
+      const day = Number(match[3]);
+      if (
+        month >= 1 &&
+        month <= 12 &&
+        day >= 1 &&
+        day <= daysInMonth(year, month)
+      ) {
         return `${MONTH_NAMES[month - 1]} ${match[1]}`;
       }
     }

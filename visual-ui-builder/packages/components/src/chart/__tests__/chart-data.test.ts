@@ -236,6 +236,35 @@ test("niceTicks returns an empty array for non-finite input", () => {
   assertDeepEqual(niceTicks(0, Number.POSITIVE_INFINITY), []);
 });
 
+test("niceTicks returns valid ticks for degenerate ranges near MAX_VALUE", () => {
+  for (const value of [
+    Number.MAX_VALUE,
+    -Number.MAX_VALUE,
+    1.75e308,
+    -1.75e308,
+    1e308,
+    -1e308,
+    Number.MIN_VALUE,
+    -Number.MIN_VALUE,
+  ] as const) {
+    const ticks = niceTicks(value, value);
+    assertTrue(
+      ticks.length >= 2,
+      `Expected at least two ticks for ${String(value)}.`
+    );
+    for (const tick of ticks) {
+      assertTrue(
+        Number.isFinite(tick),
+        `Expected tick ${String(tick)} to be finite for ${String(value)}.`
+      );
+    }
+    assertTrue(
+      ticks[0]! <= value && ticks[ticks.length - 1]! >= value,
+      `Expected ticks to cover the degenerate value ${String(value)}.`
+    );
+  }
+});
+
 // ---------------------------------------------------------------------------
 // formatCategory
 // ---------------------------------------------------------------------------
@@ -253,6 +282,22 @@ test("formatCategory accepts ISO date-time values", () => {
 test("formatCategory falls back to String for invalid dates", () => {
   assertEqual(formatCategory("2026-13-01"), "2026-13-01");
   assertEqual(formatCategory("not-a-date"), "not-a-date");
+});
+
+test("formatCategory falls back to String for invalid calendar days", () => {
+  assertEqual(formatCategory("2026-02-31"), "2026-02-31");
+  assertEqual(formatCategory("2026-02-30"), "2026-02-30");
+  assertEqual(formatCategory("2026-02-29"), "2026-02-29");
+  assertEqual(formatCategory("2026-04-31"), "2026-04-31");
+  assertEqual(formatCategory("2026-03-00"), "2026-03-00");
+  assertEqual(formatCategory("2026-01-32"), "2026-01-32");
+});
+
+test("formatCategory accepts valid leap-year and month-end days", () => {
+  assertEqual(formatCategory("2024-02-29"), "Feb 2024");
+  assertEqual(formatCategory("2000-02-29"), "Feb 2000");
+  assertEqual(formatCategory("2026-01-31"), "Jan 2026");
+  assertEqual(formatCategory("2026-04-30"), "Apr 2026");
 });
 
 test("formatCategory stringifies non-date values", () => {
