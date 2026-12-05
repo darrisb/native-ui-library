@@ -224,6 +224,46 @@ const kpiAdapter: PropertyAdapter = (element, properties) => {
   }
 };
 
+const barChartAdapter: PropertyAdapter = (element, properties) => {
+  if (properties.title !== undefined) {
+    element.setAttribute("title", String(properties.title));
+  }
+
+  if (properties.xField !== undefined) {
+    element.setAttribute("x-field", String(properties.xField));
+  }
+
+  if (properties.yField !== undefined) {
+    element.setAttribute("y-field", String(properties.yField));
+  }
+
+  if (properties.format !== undefined) {
+    element.setAttribute("format", String(properties.format));
+  }
+
+  if (properties.color !== undefined) {
+    element.setAttribute("color", String(properties.color));
+  }
+};
+
+const lineChartAdapter: PropertyAdapter = (element, properties) => {
+  if (properties.title !== undefined) {
+    element.setAttribute("title", String(properties.title));
+  }
+
+  if (properties.xField !== undefined) {
+    element.setAttribute("x-field", String(properties.xField));
+  }
+
+  if (properties.yFields !== undefined) {
+    element.setAttribute("y-fields", String(properties.yFields));
+  }
+
+  if (properties.format !== undefined) {
+    element.setAttribute("format", String(properties.format));
+  }
+};
+
 const adapters = new Map<string, PropertyAdapter>([
   ["card", cardAdapter],
   ["text", textAdapter],
@@ -231,6 +271,8 @@ const adapters = new Map<string, PropertyAdapter>([
   ["dropdown", dropdownAdapter],
   ["input", inputAdapter],
   ["kpi", kpiAdapter],
+  ["bar-chart", barChartAdapter],
+  ["line-chart", lineChartAdapter],
 ]);
 
 export function applyComponentProperties(

@@ -1,6 +1,6 @@
 {
   "name": "@visual-ui/components",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Native Web Components for Visual UI Builder",
@@ -23,7 +23,7 @@
     "test": "node dist/__tests__/integration.test.js && node dist/text/__tests__/ui-text.test.js && node dist/button/__tests__/ui-button.test.js && node dist/dropdown/__tests__/ui-dropdown.test.js && node dist/input/__tests__/ui-input.test.js && node dist/chart/__tests__/chart-data.test.js && node dist/kpi/__tests__/ui-kpi.test.js && node dist/bar-chart/__tests__/ui-bar-chart.test.js && node dist/line-chart/__tests__/ui-line-chart.test.js"
   },
   "dependencies": {
-    "@visual-ui/core": "^0.1.0"
+    "@visual-ui/core": "^0.3.0"
   },
   "files": [
     "dist"

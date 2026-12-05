@@ -384,6 +384,59 @@ design, keeping project JSON free of secrets.
 - `data-bound.html` + `data-bound-main.ts` form a standalone page that loads
   with a mock fetch and no builder server.
 
+## Dashboard example
+
+A third document, `dashboard-document.json`, shows the three dashboard
+components working together with the renderer: two `<ui-kpi>` tiles in one row,
+a `<ui-bar-chart>` and a `<ui-line-chart>`, each fed by the same declarative
+REST data source through the `"rows"` binding target.
+
+The data source points at a **Schema-to-Entity** style aggregate endpoint whose
+rows look like:
+
+```json
+{
+  "data": {
+    "rows": [
+      { "created_at_month": "2025-11", "sum_amount": 51034.5, "count": 376 }
+    ]
+  }
+}
+```
+
+The `mapping` projects the aggregate fields onto stable component field names:
+
+```json
+"mapping": {
+  "month": "created_at_month",
+  "amount": "sum_amount",
+  "count": "count"
+}
+```
+
+Each instance binds `[{ "target": "rows" }]`, so the renderer's default `rows`
+binding adapter writes the mapped rows to the `data-bound-rows` attribute the
+components read:
+
+| Instance             | Reads from the mapped rows                                    |
+| -------------------- | ------------------------------------------------------------- |
+| `kpi-revenue`        | `value-field: "amount"` with `format: "currency"`             |
+| `kpi-orders`         | `value-field: "count"` with `format: "number"`                |
+| `bar-chart-revenue`  | `x-field: "month"`, `y-field: "amount"`, `format: "currency"` |
+| `line-chart-trend`   | `x-field: "month"`, `y-fields: "amount,count"`                |
+
+Run the dashboard page:
+
+```bash
+npm run dev:json-renderer
+# then open http://localhost:5174/dashboard.html
+```
+
+`dashboard-main.ts` registers the KPI, Bar Chart and Line Chart definitions and
+custom elements, and wires a mock fetch adapter so the page runs with no live
+network. In production the mock is replaced by the browser's native fetch and
+the same CORS requirements as the data-bound example apply.
+
 ## Scope
 
 - This example supports **root-level Card, Text, Button, Dropdown, and Input

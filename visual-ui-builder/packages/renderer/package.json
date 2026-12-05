@@ -1,6 +1,6 @@
 {
   "name": "@visual-ui/renderer",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Rendering and serialization logic for Visual UI Builder",
@@ -23,8 +23,8 @@
     "test:data-source-runtime": "node dist/__tests__/data-source-runtime.test.js"
   },
   "dependencies": {
-    "@visual-ui/core": "^0.1.0",
-    "@visual-ui/components": "^0.1.0"
+    "@visual-ui/core": "^0.3.0",
+    "@visual-ui/components": "^0.3.0"
   },
   "files": [
     "dist"
