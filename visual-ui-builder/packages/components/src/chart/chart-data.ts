@@ -232,7 +232,19 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
 
   // `range / intervals` can underflow to 0 for denormal ranges; deriving the
   // step from the range itself keeps tiny windows multi-tick.
-  const rawStep = range / intervals;
+  let rawStep = range / intervals;
+  if (!Number.isFinite(rawStep)) {
+    // `hi - lo` overflows to Infinity for finite endpoints of opposite sign
+    // near ±Number.MAX_VALUE. Splitting each endpoint across the interval
+    // count keeps the difference finite so the step still spans the range.
+    rawStep = hi / intervals - lo / intervals;
+    if (!Number.isFinite(rawStep)) {
+      // Only reachable with an interval count of 1, where the true span
+      // itself exceeds the double range; half the larger magnitude keeps
+      // the indices bounded while the ticks still cover both endpoints.
+      rawStep = Math.max(Math.abs(hi), Math.abs(lo)) / 2;
+    }
+  }
   const step = niceStep(rawStep === 0 && range > 0 ? range : rawStep);
   if (step <= 0) {
     return [];

@@ -265,6 +265,43 @@ test("niceTicks returns valid ticks for degenerate ranges near MAX_VALUE", () =>
   }
 });
 
+test("niceTicks returns valid ticks for a large finite crossing range", () => {
+  for (const [min, max] of [
+    [-1e308, 1e308],
+    [-Number.MAX_VALUE, Number.MAX_VALUE],
+  ] as const) {
+    const ticks = niceTicks(min, max);
+    assertTrue(
+      ticks.length >= 2,
+      `Expected ticks for the crossing range ${String(min)}..${String(max)}.`
+    );
+    assertTrue(
+      ticks.includes(0),
+      `Expected 0 in the crossing range ${String(min)}..${String(max)}.`
+    );
+    assertTrue(
+      ticks[0]! <= min,
+      `Expected first tick ${String(ticks[0])} to cover min ${String(min)}.`
+    );
+    assertTrue(
+      ticks[ticks.length - 1]! >= max,
+      `Expected last tick ${String(ticks[ticks.length - 1])} to cover max ${String(max)}.`
+    );
+    for (let index = 0; index < ticks.length; index++) {
+      assertTrue(
+        Number.isFinite(ticks[index]!),
+        `Expected tick ${String(ticks[index])} to be finite.`
+      );
+      if (index > 0) {
+        assertTrue(
+          ticks[index]! > ticks[index - 1]!,
+          `Expected ticks to be strictly ascending at ${String(ticks[index])}.`
+        );
+      }
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // formatCategory
 // ---------------------------------------------------------------------------
