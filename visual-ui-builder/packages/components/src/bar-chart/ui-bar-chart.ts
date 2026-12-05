@@ -258,6 +258,10 @@ export class UIBarChart extends HTMLElement {
     this.svgElement.replaceChildren();
 
     const rows = parseRows(this.getAttribute("data-bound-rows"));
+    // The bar cap applies to the input rows, so rows with invalid values
+    // cannot push later rows past the limit.
+    const rowCount = rows.length;
+    const visibleRows = rowCount > MAX_BARS ? rows.slice(0, MAX_BARS) : rows;
     const xField = this.getAttribute("x-field");
     const yField = this.getAttribute("y-field");
     const format = parseFormat(this.getAttribute("format"));
@@ -265,7 +269,7 @@ export class UIBarChart extends HTMLElement {
 
     // Rows stay in data order; rows without a numeric y value are skipped.
     const points: BarPoint[] = [];
-    for (const row of rows) {
+    for (const row of visibleRows) {
       const value =
         yField === null || yField === "" ? null : toNumber(row[yField]);
       if (value === null) {
@@ -274,7 +278,7 @@ export class UIBarChart extends HTMLElement {
       points.push({ category: categoryLabel(row, xField), value });
     }
 
-    const truncated = points.length > MAX_BARS;
+    const truncated = rowCount > MAX_BARS;
     const bars = truncated ? points.slice(0, MAX_BARS) : points;
 
     // The axis always includes 0 so positive and negative values share a
@@ -361,7 +365,7 @@ export class UIBarChart extends HTMLElement {
       note.setAttribute("y", String(MARGIN_TOP - 4));
       note.setAttribute("text-anchor", "end");
       note.setAttribute("class", "note");
-      note.textContent = `Showing ${MAX_BARS} of ${points.length}`;
+      note.textContent = `Showing ${MAX_BARS} of ${rowCount}`;
       this.svgElement.appendChild(note);
     }
   }

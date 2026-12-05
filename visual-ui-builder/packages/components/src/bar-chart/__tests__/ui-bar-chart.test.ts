@@ -472,6 +472,33 @@ test("Only the first 24 rows are drawn with a Showing note", () => {
   assertEqual(notes[0].textContent, "Showing 24 of 30");
 });
 
+test("The 24-row cap counts input rows, not numeric points", () => {
+  // 30 rows where the first 6 have invalid values: the cap is applied to
+  // the input rows, so no bar from row 25 or later is drawn.
+  const rows: Array<{ label: string; m?: number | string }> = [];
+  for (let index = 0; index < 30; index++) {
+    rows.push(index < 6 ? { label: `row ${index}` } : { label: `row ${index}`, m: index });
+  }
+  const element = createBarChart();
+  element.setAttribute("x-field", "label");
+  element.setAttribute("y-field", "m");
+  element.setAttribute("data-bound-rows", JSON.stringify(rows));
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  const rects = findRects(svg!);
+  // Rows 0-5 are invalid; rows 6-23 are the first 24 input rows and all
+  // numeric, so exactly 18 bars are drawn.
+  assertEqual(rects.length, 18, "Expected 18 rects from the first 24 rows.");
+  const notes = svg!.children.filter(
+    (child): child is MockElement =>
+      child instanceof MockElement &&
+      child.nodeName === "text" &&
+      child.attributes.get("class") === "note"
+  );
+  assertEqual(notes.length, 1, "Expected one note.");
+  assertEqual(notes[0].textContent, "Showing 24 of 30");
+});
+
 test("Grid lines and tick labels cover the value axis", () => {
   const element = createBarChart();
   element.setAttribute("x-field", "label");
