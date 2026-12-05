@@ -206,12 +206,31 @@ const inputAdapter: PropertyAdapter = (element, properties) => {
   }
 };
 
+const kpiAdapter: PropertyAdapter = (element, properties) => {
+  if (properties.label !== undefined) {
+    element.setAttribute("label", String(properties.label));
+  }
+
+  if (properties.value !== undefined) {
+    element.setAttribute("value", String(properties.value));
+  }
+
+  if (properties.valueField !== undefined) {
+    element.setAttribute("value-field", String(properties.valueField));
+  }
+
+  if (properties.format !== undefined) {
+    element.setAttribute("format", String(properties.format));
+  }
+};
+
 const adapters = new Map<string, PropertyAdapter>([
   ["card", cardAdapter],
   ["text", textAdapter],
   ["button", buttonAdapter],
   ["dropdown", dropdownAdapter],
   ["input", inputAdapter],
+  ["kpi", kpiAdapter],
 ]);
 
 export function applyComponentProperties(
