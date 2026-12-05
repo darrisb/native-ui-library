@@ -271,9 +271,11 @@ export class UIBarChart extends HTMLElement {
       rect.setAttribute("fill", color);
 
       const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
+      // Tooltips always show the exact, full number even when the axis uses
+      // compact tick labels.
       tooltip.textContent = tooltipText(
         point.category,
-        formatValue(point.value, format)
+        formatValue(point.value, format, "USD", "exact")
       );
       rect.appendChild(tooltip);
       this.svgElement.appendChild(rect);

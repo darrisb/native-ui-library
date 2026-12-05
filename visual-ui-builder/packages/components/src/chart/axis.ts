@@ -131,8 +131,8 @@ export interface ValueAxisGridOptions {
 }
 
 /**
- * Draws a light horizontal grid line plus a formatted value label per tick;
- * the line at 0 doubles as the baseline.
+ * Draws a light horizontal grid line plus a compact-formatted value label per
+ * tick; the line at 0 doubles as the baseline.
  */
 export function drawValueAxisGrid(
   svg: SVGElement,
@@ -154,7 +154,9 @@ export function drawValueAxisGrid(
     label.setAttribute("y", String(y + 4));
     label.setAttribute("text-anchor", "end");
     label.setAttribute("class", "axis-label");
-    label.textContent = formatValue(tick, options.format);
+    // Tick labels always use the compact style so one axis keeps a single
+    // abbreviation style instead of mixing "$500,000.00" with "$1M".
+    label.textContent = formatValue(tick, options.format, "USD", "compact");
     svg.appendChild(label);
   }
 }

@@ -524,8 +524,8 @@ test("Grid lines and tick labels cover the value axis", () => {
   );
   assertDeepEqual(
     tickLabels.map((label) => label.textContent),
-    ticks.map((tick) => formatValue(tick, "currency")),
-    "Expected a formatted label per tick."
+    ticks.map((tick) => formatValue(tick, "currency", "USD", "compact")),
+    "Expected a compact-formatted label per tick."
   );
 
   // The baseline is the line rendered at value 0.
@@ -547,6 +547,45 @@ test("Grid lines and tick labels cover the value axis", () => {
     numberAttribute(lines[0], "x2"),
     PLOT_RIGHT,
     "Expected grid lines to end at the right margin."
+  );
+});
+
+test("Large values draw compact tick labels but exact tooltips", () => {
+  const element = createBarChart();
+  element.setAttribute("x-field", "label");
+  element.setAttribute("y-field", "amount");
+  element.setAttribute("format", "currency");
+  element.setAttribute(
+    "data-bound-rows",
+    '[{"label":"A","amount":18368749.06}]'
+  );
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+
+  const ticks = niceTicks(0, 18368749.06);
+  assertTrue(ticks.includes(20000000), "Test setup: expected a 20M tick.");
+  const axisLabels = svg!.children.filter(
+    (child): child is MockElement =>
+      child instanceof MockElement &&
+      child.nodeName === "text" &&
+      child.attributes.get("class") === "axis-label"
+  );
+  assertDeepEqual(
+    axisLabels.map((label) => label.textContent),
+    ticks.map((tick) => formatValue(tick, "currency", "USD", "compact")),
+    "Expected every axis label to use the compact style."
+  );
+  assertTrue(
+    axisLabels.some((label) => label.textContent === "$20M"),
+    "Expected compact notation like $20M on the axis."
+  );
+
+  const rects = findRects(svg!);
+  assertEqual(rects.length, 1, "Expected one rect.");
+  assertEqual(
+    tooltipOf(rects[0]),
+    "A: $18,368,749.06",
+    "Expected the tooltip to show the exact value."
   );
 });
 

@@ -3,6 +3,7 @@ import {
   parseRows,
   toNumber,
   type ChartValueFormat,
+  type ValueStyle,
 } from "../chart/chart-data.js";
 
 const kpiStyles = `
@@ -58,16 +59,20 @@ function parseFormat(value: string | null): ChartValueFormat {
  * - value:            static value shown as given when no bound rows apply
  * - value-field:      row field to read when data-bound-rows is present
  * - format:           one of number, currency, or percent (bound rows only)
+ * - compact:          boolean; abbreviates large values (e.g. $1.5M) instead
+ *                     of showing the exact figure (the default)
  * - data-bound-rows:  JSON array written by the binding adapter
  * - data-ds-status:   one of loading, ready, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
  *
  * When value-field is set and data-bound-rows parses to at least one row, the
- * value is formatValue(toNumber(firstRow[value-field]), format); otherwise the
- * value attribute is shown as given. Loading shows "…", error shows the
- * data-ds-error text in the error part, and empty or a missing value shows
- * "—". Like every component in this package it never fetches: data arrives
- * through attributes written by the renderer's binding adapter.
+ * value is formatValue(toNumber(firstRow[value-field]), format) — exact by
+ * default so the tile shows the full number, or compact notation when the
+ * boolean compact attribute is present; otherwise the value attribute is
+ * shown as given. Loading shows "…", error shows the data-ds-error text in
+ * the error part, and empty or a missing value shows "—". Like every
+ * component in this package it never fetches: data arrives through
+ * attributes written by the renderer's binding adapter.
  */
 export class UIKpi extends HTMLElement {
   static get observedAttributes(): string[] {
@@ -76,6 +81,7 @@ export class UIKpi extends HTMLElement {
       "value",
       "value-field",
       "format",
+      "compact",
       "data-bound-rows",
       "data-ds-status",
       "data-ds-error",
@@ -157,7 +163,16 @@ export class UIKpi extends HTMLElement {
       if (numeric === null) {
         return EMPTY_VALUE;
       }
-      return formatValue(numeric, parseFormat(this.getAttribute("format")));
+      // Exact (the full number) unless the boolean compact attribute asks
+      // for abbreviated values like $1.5M.
+      const style: ValueStyle =
+        this.getAttribute("compact") !== null ? "compact" : "exact";
+      return formatValue(
+        numeric,
+        parseFormat(this.getAttribute("format")),
+        "USD",
+        style
+      );
     }
 
     const value = this.getAttribute("value");

@@ -1,6 +1,6 @@
 {
   "name": "@visual-ui/schema",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Schema graph inputs for Visual UI Builder",
@@ -19,7 +19,7 @@
     "test": "node dist/__tests__/parse.test.js && node dist/__tests__/list-page.test.js && node dist/__tests__/live-graph.test.js"
   },
   "dependencies": {
-    "@visual-ui/core": "^0.3.0"
+    "@visual-ui/core": "^0.3.1"
   },
   "files": [
     "dist",

@@ -155,23 +155,36 @@ test("formatValue formats currency", () => {
   assertEqual(formatValue(50, "currency", "EUR"), "€50.00");
 });
 
-test("formatValue treats percent values as ratios", () => {
+test("formatValue formats percent values as ratios", () => {
   assertEqual(formatValue(0.25, "percent"), "25%");
   assertEqual(formatValue(1, "percent"), "100%");
   assertEqual(formatValue(0, "percent"), "0%");
 });
 
-test("formatValue uses compact notation at or above one million", () => {
-  assertEqual(formatValue(1000000, "number"), "1M");
-  assertEqual(formatValue(1200000, "number"), "1.2M");
-  assertEqual(formatValue(2500000, "number"), "2.5M");
-  assertEqual(formatValue(1200000, "currency"), "$1.2M");
-  assertEqual(formatValue(-1200000, "number"), "-1.2M");
+test("formatValue exact shows the full number", () => {
+  assertEqual(formatValue(18368749.06, "currency"), "$18,368,749.06");
+  assertEqual(formatValue(-18368749.06, "currency"), "-$18,368,749.06");
+  assertEqual(formatValue(1000000, "currency"), "$1,000,000.00");
+  assertEqual(formatValue(1000000, "number"), "1,000,000");
+  assertEqual(formatValue(1234.567, "number"), "1,234.57");
+  assertEqual(formatValue(1234.5, "number"), "1,234.5");
+  assertEqual(formatValue(0.256, "percent"), "25.6%");
+  assertEqual(formatValue(0.25, "percent", "USD", "exact"), "25%");
 });
 
-test("formatValue keeps standard notation below one million", () => {
-  assertEqual(formatValue(999999, "number"), "999,999");
-  assertEqual(formatValue(999999, "currency"), "$999,999.00");
+test("formatValue compact abbreviates values at or above 1,000", () => {
+  assertEqual(formatValue(1000, "number", "USD", "compact"), "1K");
+  assertEqual(formatValue(1200, "number", "USD", "compact"), "1.2K");
+  assertEqual(formatValue(18400, "number", "USD", "compact"), "18.4K");
+  assertEqual(formatValue(-1200, "number", "USD", "compact"), "-1.2K");
+  assertEqual(formatValue(500000, "currency", "USD", "compact"), "$500K");
+  assertEqual(formatValue(1500000, "currency", "USD", "compact"), "$1.5M");
+});
+
+test("formatValue compact keeps plain values below 1,000", () => {
+  assertEqual(formatValue(999, "number", "USD", "compact"), "999");
+  assertEqual(formatValue(500, "currency", "USD", "compact"), "$500.00");
+  assertEqual(formatValue(0.25, "percent", "USD", "compact"), "25%");
 });
 
 // ---------------------------------------------------------------------------

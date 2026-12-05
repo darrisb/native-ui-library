@@ -100,6 +100,22 @@ Multi-series line chart drawn as SVG.
 | `data-ds-status` | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
 | `data-ds-error`  | Error message shown when `data-ds-status` is `error`.                    |
 
+### Value formatting (`formatValue`)
+
+`<ui-kpi>`, `<ui-bar-chart>` and `<ui-line-chart>` share the `formatValue`
+helper, which takes a `format` (`number`, `currency` or `percent`) and a
+`style`:
+
+| Style      | Behaviour                                                                                                      | Example                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `exact`    | The default. Always shows the full number: up to 2 decimals for `number` and `currency`, 1 for `percent`.        | `18368749.06` → `$18,368,749.06` |
+| `compact`  | Plain values below 1,000; compact notation (`K`/`M`) at or above 1,000, with up to 3 significant digits.         | `18400` → `18.4K`, `1500000` → `$1.5M` |
+
+Tooltips and KPI tile values use the `exact` style (the default) so users can
+read the precise figure; chart axis tick labels use the `compact` style so a
+single axis keeps one abbreviation style instead of mixing `$500,000.00` with
+`$1M`.
+
 ### Dashboard example
 
 The three dashboard components work together in the standalone JSON renderer

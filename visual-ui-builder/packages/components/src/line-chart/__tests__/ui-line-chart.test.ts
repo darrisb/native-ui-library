@@ -1,4 +1,4 @@
-import { niceTicks } from "../../chart/chart-data.js";
+import { formatValue, niceTicks } from "../../chart/chart-data.js";
 
 interface TestResult {
   readonly name: string;
@@ -32,6 +32,27 @@ function assertEqual<T>(actual: T, expected: T, message?: string): void {
 function assertTrue(value: boolean, message?: string): void {
   if (!value) {
     throw new Error(message ?? "Expected value to be true.");
+  }
+}
+
+function assertDeepEqual(
+  actual: unknown[],
+  expected: unknown[],
+  message?: string
+): void {
+  if (actual.length !== expected.length) {
+    throw new Error(
+      message ?? `Expected ${expected.length} items, but got ${actual.length}.`
+    );
+  }
+  for (let index = 0; index < expected.length; index++) {
+    assertEqual(
+      actual[index],
+      expected[index],
+      message
+        ? `${message} (item ${index}: expected ${String(expected[index])}, got ${String(actual[index])})`
+        : `Expected item ${index} to be ${String(expected[index])}, but got ${String(actual[index])}.`
+    );
   }
 }
 
@@ -520,6 +541,57 @@ test("Grid lines and tick labels cover the value axis", () => {
   );
   assertTrue(baseline !== undefined, "Expected a baseline line.");
   assertEqual(numberAttribute(baseline!, "y1"), yOf(0, ticks));
+
+  const tickLabels = svg!.children.filter(
+    (child): child is MockElement =>
+      child instanceof MockElement &&
+      child.nodeName === "text" &&
+      child.attributes.get("class") === "axis-label"
+  );
+  assertDeepEqual(
+    tickLabels.map((label) => label.textContent),
+    ticks.map((tick) => formatValue(tick, "currency", "USD", "compact")),
+    "Expected a compact-formatted label per tick."
+  );
+});
+
+test("Large values draw compact tick labels but exact tooltips", () => {
+  const element = createLineChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-fields", "revenue");
+  element.setAttribute("format", "currency");
+  element.setAttribute(
+    "data-bound-rows",
+    '[{"month":"Jan","revenue":18368749.06}]'
+  );
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+
+  const ticks = niceTicks(0, 18368749.06);
+  assertTrue(ticks.includes(20000000), "Test setup: expected a 20M tick.");
+  const axisLabels = svg!.children.filter(
+    (child): child is MockElement =>
+      child instanceof MockElement &&
+      child.nodeName === "text" &&
+      child.attributes.get("class") === "axis-label"
+  );
+  assertDeepEqual(
+    axisLabels.map((label) => label.textContent),
+    ticks.map((tick) => formatValue(tick, "currency", "USD", "compact")),
+    "Expected every axis label to use the compact style."
+  );
+  assertTrue(
+    axisLabels.some((label) => label.textContent === "$20M"),
+    "Expected compact notation like $20M on the axis."
+  );
+
+  const circles = findCircles(svg!);
+  assertEqual(circles.length, 1, "Expected one circle.");
+  assertEqual(
+    tooltipOf(circles[0]),
+    "Jan, revenue: $18,368,749.06",
+    "Expected the tooltip to show the exact value."
+  );
 });
 
 test("Changing attributes re-renders the chart", () => {

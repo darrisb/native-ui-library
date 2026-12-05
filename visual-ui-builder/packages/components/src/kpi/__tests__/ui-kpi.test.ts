@@ -174,6 +174,47 @@ test("Value comes from the first bound row with a currency format", () => {
   assertEqual(valuePart!.textContent, "$1,234.50");
 });
 
+test("Bound values show the exact figure by default", () => {
+  const element = createKpiElement();
+  element.setAttribute("label", "Revenue");
+  element.setAttribute("value-field", "amount");
+  element.setAttribute("format", "currency");
+  element.setAttribute("data-bound-rows", '[{"amount":18368749.06}]');
+  const valuePart = findValuePart(element);
+  assertEqual(
+    valuePart!.textContent,
+    "$18,368,749.06",
+    "Expected the exact value without compact abbreviation."
+  );
+});
+
+test("The boolean compact attribute abbreviates large values", () => {
+  const element = createKpiElement();
+  element.setAttribute("label", "Revenue");
+  element.setAttribute("value-field", "amount");
+  element.setAttribute("format", "currency");
+  element.setAttribute("compact", "");
+  element.setAttribute("data-bound-rows", '[{"amount":18368749.06}]');
+  const valuePart = findValuePart(element);
+  assertEqual(valuePart!.textContent, "$18.4M");
+});
+
+test("Compact keeps small values plain and honors the number format", () => {
+  const element = createKpiElement();
+  element.setAttribute("value-field", "count");
+  element.setAttribute("compact", "");
+  element.setAttribute("data-bound-rows", '[{"count":18400}]');
+  const valuePart = findValuePart(element);
+  assertEqual(valuePart!.textContent, "18.4K");
+
+  const small = createKpiElement();
+  small.setAttribute("value-field", "count");
+  small.setAttribute("compact", "");
+  small.setAttribute("data-bound-rows", '[{"count":999}]');
+  const smallValue = findValuePart(small);
+  assertEqual(smallValue!.textContent, "999");
+});
+
 test("Value attribute is shown when value-field is set but no rows exist", () => {
   const element = createKpiElement();
   element.setAttribute("value-field", "amount");

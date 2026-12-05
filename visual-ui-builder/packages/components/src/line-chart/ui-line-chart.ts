@@ -358,10 +358,12 @@ export class UILineChart extends HTMLElement {
         circle.setAttribute("fill", color);
 
         const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
+        // Tooltips always show the exact, full number even when the axis
+        // uses compact tick labels.
         tooltip.textContent = tooltipText(
           point.category,
           field,
-          formatValue(point.value, format)
+          formatValue(point.value, format, "USD", "exact")
         );
         circle.appendChild(tooltip);
         this.svgElement.appendChild(circle);
