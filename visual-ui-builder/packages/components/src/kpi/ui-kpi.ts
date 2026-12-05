@@ -9,26 +9,20 @@ import {
 const kpiStyles = `
 :host {
   display: block;
-  --ui-kpi-label-color: #6b7280;
-  --ui-kpi-label-font-size: 0.875rem;
-  --ui-kpi-value-color: #111827;
-  --ui-kpi-value-font-size: 2rem;
-  --ui-kpi-value-font-weight: 600;
-  --ui-kpi-error-color: #dc2626;
 }
 
 [part="label"] {
   display: block;
-  font-size: var(--ui-kpi-label-font-size);
-  color: var(--ui-kpi-label-color);
+  font-size: var(--ui-kpi-label-font-size, 0.875rem);
+  color: var(--ui-kpi-label-color, var(--ui-color-muted-foreground, #71717a));
   line-height: 1.5;
 }
 
 [part="value"] {
   display: block;
-  font-size: var(--ui-kpi-value-font-size);
-  font-weight: var(--ui-kpi-value-font-weight);
-  color: var(--ui-kpi-value-color);
+  font-size: var(--ui-kpi-value-font-size, 2rem);
+  font-weight: var(--ui-kpi-value-font-weight, 600);
+  color: var(--ui-kpi-value-color, var(--ui-color-foreground, #09090b));
   line-height: 1.2;
 }
 
@@ -36,7 +30,7 @@ const kpiStyles = `
   display: block;
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: var(--ui-kpi-error-color);
+  color: var(--ui-kpi-error-color, var(--ui-color-danger, #dc2626));
 }
 `;
 

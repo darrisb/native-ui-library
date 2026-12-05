@@ -12,13 +12,6 @@ import { parseRows, toNumber, formatValue } from "../chart/chart-data.js";
 const barChartStyles = `
 :host {
   display: block;
-  --ui-bar-chart-title-color: #111827;
-  --ui-bar-chart-grid-color: #e5e7eb;
-  --ui-bar-chart-baseline-color: #6b7280;
-  --ui-bar-chart-label-color: #6b7280;
-  --ui-bar-chart-note-color: #9ca3af;
-  --ui-bar-chart-status-color: #6b7280;
-  --ui-bar-chart-error-color: #dc2626;
 }
 
 [part="title"] {
@@ -26,7 +19,7 @@ const barChartStyles = `
   margin-bottom: 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--ui-bar-chart-title-color);
+  color: var(--ui-bar-chart-title-color, var(--ui-color-foreground, #09090b));
   line-height: 1.5;
 }
 
@@ -36,24 +29,28 @@ svg {
   height: auto;
 }
 
+.bar {
+  fill: var(--ui-chart-1, #18181b);
+}
+
 .grid-line {
-  stroke: var(--ui-bar-chart-grid-color);
+  stroke: var(--ui-bar-chart-grid-color, var(--ui-color-border, #e4e4e7));
   stroke-width: 1;
 }
 
 .baseline {
-  stroke: var(--ui-bar-chart-baseline-color);
+  stroke: var(--ui-bar-chart-baseline-color, var(--ui-color-border, #e4e4e7));
   stroke-width: 1;
 }
 
 .axis-label,
 .category-label {
-  fill: var(--ui-bar-chart-label-color);
+  fill: var(--ui-bar-chart-label-color, var(--ui-color-muted-foreground, #71717a));
   font-size: 11px;
 }
 
 .note {
-  fill: var(--ui-bar-chart-note-color);
+  fill: var(--ui-bar-chart-note-color, var(--ui-color-muted-foreground, #71717a));
   font-size: 10px;
 }
 
@@ -61,7 +58,7 @@ svg {
   display: block;
   padding: 2rem 0;
   font-size: 0.875rem;
-  color: var(--ui-bar-chart-status-color);
+  color: var(--ui-bar-chart-status-color, var(--ui-color-muted-foreground, #71717a));
   line-height: 1.5;
 }
 
@@ -69,7 +66,7 @@ svg {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: var(--ui-bar-chart-error-color);
+  color: var(--ui-bar-chart-error-color, var(--ui-color-danger, #dc2626));
 }
 `;
 
@@ -91,8 +88,6 @@ const MARGIN_BOTTOM = 40;
 /** Bar cap; extra rows are summarized with a "Showing N of M" note. */
 const MAX_BARS = 24;
 
-const DEFAULT_BAR_COLOR = "#2563eb";
-
 interface BarPoint {
   readonly category: string;
   readonly value: number;
@@ -107,7 +102,8 @@ interface BarPoint {
  * - x-field:          row field providing the category label of each bar
  * - y-field:          row field providing the numeric value of each bar
  * - format:           one of number, currency, or percent
- * - color:            CSS color used to fill the bars
+ * - color:            CSS color used to fill the bars; without it the bars
+ *                     use the --ui-chart-1 theme token (see the .bar rule)
  * - data-bound-rows:  JSON array written by the binding adapter
  * - data-ds-status:   one of loading, ready, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
@@ -219,7 +215,10 @@ export class UIBarChart extends HTMLElement {
     const xField = this.getAttribute("x-field");
     const yField = this.getAttribute("y-field");
     const format = parseFormat(this.getAttribute("format"));
-    const color = this.getAttribute("color") || DEFAULT_BAR_COLOR;
+    // Bars get their default color from the --ui-chart-1 token via the .bar
+    // CSS rule; a color attribute overrides it with an inline style, since
+    // SVG presentation attributes cannot hold var() chains.
+    const colorAttribute = this.getAttribute("color");
 
     // Rows stay in data order; rows without a numeric y value are skipped.
     const points: BarPoint[] = [];
@@ -268,7 +267,10 @@ export class UIBarChart extends HTMLElement {
       rect.setAttribute("y", String(round(Math.min(valueY, baselineY))));
       rect.setAttribute("width", String(round(barWidth)));
       rect.setAttribute("height", String(round(Math.abs(valueY - baselineY))));
-      rect.setAttribute("fill", color);
+      rect.setAttribute("class", "bar");
+      if (colorAttribute !== null && colorAttribute !== "") {
+        rect.setAttribute("style", `fill: ${colorAttribute}`);
+      }
 
       const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
       // Tooltips always show the exact, full number even when the axis uses

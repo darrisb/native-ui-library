@@ -225,6 +225,18 @@ function findSvg(element: HTMLElement): MockElement | undefined {
   );
 }
 
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
+}
+
 function findRects(svg: MockElement): MockElement[] {
   return svg.children.filter(
     (child): child is MockElement =>
@@ -614,7 +626,72 @@ test("Bars use the color attribute", () => {
   const svg = findSvg(element);
   assertTrue(svg !== undefined, "Expected an svg element.");
   const rects = findRects(svg!);
-  assertEqual(rects[0].getAttribute("fill"), "#16a34a");
+  // The explicit color overrides the .bar rule through an inline style,
+  // because SVG presentation attributes cannot hold var() chains.
+  assertEqual(rects[0].getAttribute("class"), "bar");
+  assertEqual(rects[0].getAttribute("style"), "fill: #16a34a");
+});
+
+test("Bars fall back to the chart-1 token without a color attribute", () => {
+  const element = createBarChart();
+  element.setAttribute("x-field", "label");
+  element.setAttribute("y-field", "m");
+  element.setAttribute("data-bound-rows", '[{"label":"A","m":10}]');
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  const rects = findRects(svg!);
+  assertEqual(rects[0].getAttribute("class"), "bar");
+  assertEqual(
+    rects[0].getAttribute("style"),
+    null,
+    "Expected no inline fill without a color attribute."
+  );
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes("fill: var(--ui-chart-1, #18181b)"),
+    "Expected the .bar rule to fall back to --ui-chart-1."
+  );
+});
+
+test("Chart shadow styles fall back to theme tokens", () => {
+  const element = createBarChart();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-title-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the title to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-grid-color, var(--ui-color-border, #e4e4e7))"
+    ),
+    "Expected the grid lines to fall back to --ui-color-border."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-baseline-color, var(--ui-color-border, #e4e4e7))"
+    ),
+    "Expected the baseline to fall back to --ui-color-border."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-label-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the tick labels to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-status-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the status text to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error to fall back to --ui-color-danger."
+  );
 });
 
 test("Changing attributes re-renders the chart", () => {

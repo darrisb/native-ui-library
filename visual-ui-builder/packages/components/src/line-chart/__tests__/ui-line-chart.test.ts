@@ -271,8 +271,10 @@ test("Two y-fields draw two paths and a legend", () => {
   assertTrue(svg !== undefined, "Expected an svg element.");
   const paths = findPaths(svg!);
   assertEqual(paths.length, 2, "Expected one path per y-field.");
-  assertEqual(paths[0].getAttribute("stroke"), "#2563eb");
-  assertEqual(paths[1].getAttribute("stroke"), "#16a34a");
+  // Colors resolve through --ui-chart-N tokens via style attributes, because
+  // SVG presentation attributes cannot hold var() chains.
+  assertEqual(paths[0].getAttribute("style"), "stroke: var(--ui-chart-1, #2563eb)");
+  assertEqual(paths[1].getAttribute("style"), "stroke: var(--ui-chart-2, #16a34a)");
 
   const legend = findPart(element, "legend");
   assertTrue(legend !== undefined, "Expected a legend part.");
@@ -297,12 +299,12 @@ test("Two y-fields draw two paths and a legend", () => {
   assertEqual(nameOf(items[1]), "lastYear");
   assertEqual(
     (items[0].children[0] as MockElement).getAttribute("style"),
-    "background: #2563eb",
+    "background: var(--ui-chart-1, #2563eb)",
     "Expected the first line color in the legend."
   );
   assertEqual(
     (items[1].children[0] as MockElement).getAttribute("style"),
-    "background: #16a34a",
+    "background: var(--ui-chart-2, #16a34a)",
     "Expected the second line color in the legend."
   );
 });
@@ -394,8 +396,8 @@ test("A field with no numeric values still draws its path", () => {
     "Expected the missing field to keep empty path data."
   );
   assertEqual(
-    paths[1].getAttribute("stroke"),
-    "#16a34a",
+    paths[1].getAttribute("style"),
+    "stroke: var(--ui-chart-2, #16a34a)",
     "Expected the missing field's path to keep its line color."
   );
   assertEqual(findCircles(svg!).length, 2, "Expected circles only for points.");
