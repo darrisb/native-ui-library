@@ -1,5 +1,5 @@
 import type { ComponentInstance } from "@visual-ui/core";
-import { parseStaticOptions } from "@visual-ui/core";
+import { parseStaticOptions, parseTableColumns } from "@visual-ui/core";
 
 type PropertyAdapter = (
   element: HTMLElement,
@@ -128,6 +128,21 @@ const dropdownAdapter: PropertyAdapter = (element, properties) => {
       String(properties.dataSourceValueField)
     );
   }
+
+  // Filter-link properties: written as data attributes so the data source
+  // runtime (and the builder canvas) can see which table this control
+  // filters and on which column.
+  if (properties.filterTarget !== undefined) {
+    element.setAttribute("data-filter-target", String(properties.filterTarget));
+  }
+
+  if (properties.filterField !== undefined) {
+    element.setAttribute("data-filter-field", String(properties.filterField));
+  }
+
+  if (properties.filterMode !== undefined) {
+    element.setAttribute("data-filter-mode", String(properties.filterMode));
+  }
 };
 
 const inputAdapter: PropertyAdapter = (element, properties) => {
@@ -204,6 +219,40 @@ const inputAdapter: PropertyAdapter = (element, properties) => {
       String(properties.dataSourceValueField)
     );
   }
+
+  // Filter-link properties: written as data attributes so the data source
+  // runtime (and the builder canvas) can see which table this control
+  // filters and on which column.
+  if (properties.filterTarget !== undefined) {
+    element.setAttribute("data-filter-target", String(properties.filterTarget));
+  }
+
+  if (properties.filterField !== undefined) {
+    element.setAttribute("data-filter-field", String(properties.filterField));
+  }
+
+  if (properties.filterMode !== undefined) {
+    element.setAttribute("data-filter-mode", String(properties.filterMode));
+  }
+};
+
+const tableAdapter: PropertyAdapter = (element, properties) => {
+  if (properties.columns !== undefined) {
+    const columns = parseTableColumns(String(properties.columns));
+    element.setAttribute("columns", JSON.stringify(columns));
+  }
+
+  if (
+    typeof properties.pageSize === "number" &&
+    Number.isInteger(properties.pageSize) &&
+    properties.pageSize > 0
+  ) {
+    element.setAttribute("page-size", String(properties.pageSize));
+  }
+
+  if (properties.sort !== undefined) {
+    element.setAttribute("sort", String(properties.sort));
+  }
 };
 
 const kpiAdapter: PropertyAdapter = (element, properties) => {
@@ -270,6 +319,7 @@ const adapters = new Map<string, PropertyAdapter>([
   ["button", buttonAdapter],
   ["dropdown", dropdownAdapter],
   ["input", inputAdapter],
+  ["table", tableAdapter],
   ["kpi", kpiAdapter],
   ["bar-chart", barChartAdapter],
   ["line-chart", lineChartAdapter],

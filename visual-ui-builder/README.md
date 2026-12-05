@@ -32,7 +32,22 @@ npm run dev
 - `npm run dev:json-renderer` — Start the standalone JSON renderer example (serves `index.html`, `data-bound.html` and `dashboard.html`)
 - `npm run build:json-renderer` — Build the standalone JSON renderer example
 - `npm run test:json-renderer` — Compile and run the JSON renderer example tests
-- `npm run pack:packages` — Build all workspace packages and pack every workspace into a tarball under `build/`
+- `npm run pack:packages` — Build the four packages and write their tarballs to `release/`
+
+## Schema versions
+
+Schema to Entity exposes a source's current version as `schemaVersion` from
+`GET /api/data/{source}`. Pass those values to list-page generation through
+`schemaVersions`; generated REST sources compare them with the
+`X-Schema-Version` header returned by data endpoints.
+
+## Schema graph list-page example
+
+`npm run dev:schema-pages` runs a standalone, server-free example that turns a
+two-source Schema to Entity graph into a working read-only Orders list with a
+Customer relationship filter and pagination. See
+[`examples/schema-pages/README.md`](examples/schema-pages/README.md) for mock
+data details and instructions for connecting a running Schema to Entity server.
 
 ## Components
 

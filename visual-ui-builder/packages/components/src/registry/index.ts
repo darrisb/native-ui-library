@@ -9,6 +9,7 @@ export {
   registerInput,
   registerKpi,
   registerNativeComponents,
+  registerTable,
   registerText,
   registerBarChart,
   registerLineChart,

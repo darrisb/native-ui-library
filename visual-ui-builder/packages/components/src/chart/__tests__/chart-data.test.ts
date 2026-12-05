@@ -4,6 +4,7 @@ import {
   niceTicks,
   parseRows,
   toNumber,
+  granularityFromField,
 } from "../chart-data.js";
 
 interface TestResult {
@@ -340,6 +341,21 @@ test("formatCategory accepts valid leap-year and month-end days", () => {
 test("formatCategory stringifies non-date values", () => {
   assertEqual(formatCategory(42), "42");
   assertEqual(formatCategory("Q1"), "Q1");
+});
+
+test("granularityFromField reads date-bucket suffixes", () => {
+  assertEqual(granularityFromField("created_at_month"), "month");
+  assertEqual(granularityFromField("paid_on_QUARTER"), "quarter");
+  assertEqual(granularityFromField("status"), undefined);
+  assertEqual(granularityFromField(null), undefined);
+});
+
+test("formatCategory follows the bucket granularity", () => {
+  assertEqual(formatCategory("2026-03-05", "day"), "Mar 5, 2026");
+  assertEqual(formatCategory("2026-04-01", "quarter"), "Q2 2026");
+  assertEqual(formatCategory("2026-01-01T00:00:00", "year"), "2026");
+  assertEqual(formatCategory("2026-03-01", "month"), "Mar 2026");
+  assertEqual(formatCategory("Q1", "quarter"), "Q1");
 });
 
 const passed = results.filter((result) => result.passed).length;

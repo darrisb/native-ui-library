@@ -6,8 +6,10 @@ export { UIBarChart, registerUIBarChart } from "./bar-chart/ui-bar-chart.js";
 export { UILineChart, registerUILineChart } from "./line-chart/ui-line-chart.js";
 export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
+export { UITable, registerUITable } from "./table/ui-table.js";
 export {
   formatCategory,
+  granularityFromField,
   formatValue,
   niceTicks,
   parseRows,
@@ -24,6 +26,7 @@ export {
   registerInput,
   registerKpi,
   registerNativeComponents,
+  registerTable,
   registerText,
   registerBarChart,
   registerLineChart,

@@ -320,14 +320,31 @@ function daysInMonth(year: number, month: number): number {
  * Formats a category axis label.
  *
  * ISO date strings like `"2026-03-01"` (optionally followed by a time part)
- * render as `"Mar 2026"`; month parsing is done on the string itself rather
+ * render as `"Mar 2026"` (or, with a granularity, `"Mar 5, 2026"`,
+ * `"Q1 2026"` or `"2026"`); month parsing is done on the string itself rather
  * than via `Date` so timezone offsets cannot shift the month. The full
  * calendar date is validated — including day ranges and leap years — so
  * impossible dates like `"2026-02-31"` fall back to `String(value)`.
  *
  * @param value The raw category value from a row.
  */
-export function formatCategory(value: unknown): string {
+export type CategoryGranularity = "day" | "month" | "quarter" | "year";
+
+/**
+ * Reads the period from a Schema to Entity date-bucket field name:
+ * `created_at_month` -> "month". Any other field name returns undefined.
+ */
+export function granularityFromField(
+  field: string | null | undefined
+): CategoryGranularity | undefined {
+  const match = /_(day|month|quarter|year)$/i.exec(field ?? "");
+  return match ? (match[1].toLowerCase() as CategoryGranularity) : undefined;
+}
+
+export function formatCategory(
+  value: unknown,
+  granularity?: CategoryGranularity
+): string {
   if (typeof value === "string") {
     const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(value);
     if (match) {
@@ -340,7 +357,16 @@ export function formatCategory(value: unknown): string {
         day >= 1 &&
         day <= daysInMonth(year, month)
       ) {
-        return `${MONTH_NAMES[month - 1]} ${match[1]}`;
+        switch (granularity) {
+          case "day":
+            return `${MONTH_NAMES[month - 1]} ${day}, ${match[1]}`;
+          case "quarter":
+            return `Q${Math.floor((month - 1) / 3) + 1} ${match[1]}`;
+          case "year":
+            return match[1];
+          default:
+            return `${MONTH_NAMES[month - 1]} ${match[1]}`;
+        }
       }
     }
   }

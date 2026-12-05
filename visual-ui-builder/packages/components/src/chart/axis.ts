@@ -8,6 +8,7 @@
 
 import {
   formatCategory,
+  granularityFromField,
   formatValue,
   niceTicks,
   type ChartValueFormat,
@@ -40,7 +41,7 @@ export function categoryLabel(
   if (raw === undefined || raw === null || raw === "") {
     return "";
   }
-  return formatCategory(raw);
+  return formatCategory(raw, granularityFromField(xField));
 }
 
 /** Most category labels drawn on the x axis; denser data shows every nth. */

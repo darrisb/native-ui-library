@@ -29,7 +29,7 @@ export type {
   RestDataSource,
   StaticDataSource
 } from "./types/data-source.js";
-export { isValidDataPath } from "./types/data-source.js";
+export { buildRestUrl, isValidDataPath } from "./types/data-source.js";
 
 export type { Binding, BindingTarget } from "./types/binding.js";
 
@@ -45,6 +45,7 @@ export {
   lineChartDefinition,
   registerSampleDefinitions,
   sampleDefinitions,
+  tableDefinition,
   textDefinition
 } from "./definitions/sample-definitions.js";
 
@@ -60,6 +61,14 @@ export {
 
 export type { DataSourceValidationIssue } from "./validation/validate-data-source.js";
 export { validateDataSourceContracts } from "./validation/validate-data-source.js";
+
+export {
+  FILTER_FIELD_PATTERN,
+  FILTER_MODES,
+  isValidFilterField,
+  validateFilterLinks
+} from "./validation/validate-filter.js";
+export type { FilterMode } from "./validation/validate-filter.js";
 
 export type {
   ResolveResponsePathErrorCode,
@@ -90,3 +99,6 @@ export {
 
 export type { DropdownOption as StaticDropdownOption } from "./data/parse-static-options.js";
 export { parseStaticOptions } from "./data/parse-static-options.js";
+
+export type { TableColumn } from "./data/parse-table-columns.js";
+export { parseTableColumns } from "./data/parse-table-columns.js";
