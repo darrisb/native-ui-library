@@ -2,6 +2,7 @@ export { UIButton, registerUIButton } from "./button/ui-button.js";
 export { UICard, registerUICard } from "./card/ui-card.js";
 export { UIText, registerUIText } from "./text/ui-text.js";
 export { UIKpi, registerUIKpi } from "./kpi/ui-kpi.js";
+export { UIBarChart, registerUIBarChart } from "./bar-chart/ui-bar-chart.js";
 export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
 export {
@@ -23,6 +24,7 @@ export {
   registerKpi,
   registerNativeComponents,
   registerText,
+  registerBarChart,
 } from "./registry/index.js";
 
 export {

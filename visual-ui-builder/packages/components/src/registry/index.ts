@@ -10,4 +10,5 @@ export {
   registerKpi,
   registerNativeComponents,
   registerText,
+  registerBarChart,
 } from "./register-native-components.js";
