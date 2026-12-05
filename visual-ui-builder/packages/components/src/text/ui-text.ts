@@ -2,14 +2,13 @@ const textStyles = `
 :host {
   display: block;
   width: 100%;
-  --ui-text-color: #000000;
   --ui-text-align: left;
 }
 
 [part="text"] {
   display: block;
   width: 100%;
-  color: var(--ui-text-color);
+  color: var(--ui-text-color, var(--ui-color-foreground, #09090b));
   text-align: var(--ui-text-align, left);
   line-height: 1.5;
 }
@@ -26,7 +25,8 @@ function isValidAlignment(value: string): boolean {
  *
  * Supported attributes:
  * - content: visible text (rendered with textContent, never as HTML)
- * - color:   text color, defaulting to #000000
+ * - color:   text color; when unset the shadow CSS falls back to the
+ *            --ui-color-foreground theme token (and then to #09090b)
  * - align:   text alignment, one of left, center, or right
  */
 export class UIText extends HTMLElement {
@@ -68,8 +68,15 @@ export class UIText extends HTMLElement {
     const content = this.getAttribute("content") ?? "";
     this.textElement.textContent = content;
 
-    const color = this.getAttribute("color") ?? "#000000";
-    this.style.setProperty("--ui-text-color", color);
+    // Only set --ui-text-color when a color attribute is present; otherwise
+    // remove it so the shadow CSS can fall back to the theme token
+    // (--ui-color-foreground) and then to a literal default.
+    const color = this.getAttribute("color");
+    if (color !== null) {
+      this.style.setProperty("--ui-text-color", color);
+    } else {
+      this.style.removeProperty("--ui-text-color");
+    }
 
     const align = this.getAttribute("align") ?? "left";
     this.style.setProperty(

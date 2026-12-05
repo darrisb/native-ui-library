@@ -335,6 +335,119 @@ test("Focus styling is present in Shadow DOM styles", () => {
   );
 });
 
+test("Primary variant falls back through theme tokens to a neutral literal", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-primary-background, var(--ui-color-primary, #18181b))"
+    ),
+    "Expected primary background to fall back to --ui-color-primary, then #18181b."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-primary-color, var(--ui-color-primary-foreground, #fafafa))"
+    ),
+    "Expected primary color to fall back to --ui-color-primary-foreground, then #fafafa."
+  );
+});
+
+test("Secondary variant falls back through theme tokens to a neutral literal", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-secondary-background, var(--ui-color-background, #ffffff))"
+    ),
+    "Expected secondary background to fall back to --ui-color-background, then #ffffff."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-secondary-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected secondary color to fall back to --ui-color-foreground, then #09090b."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-secondary-border, var(--ui-color-input, #e4e4e7))"
+    ),
+    "Expected secondary border to fall back to --ui-color-input, then #e4e4e7."
+  );
+});
+
+test("Ghost variant is transparent and hovers to the muted token", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes("var(--ui-button-ghost-background, transparent)"),
+    "Expected ghost background to default to transparent."
+  );
+  assertTrue(
+    styles.includes(
+      'var(--ui-button-ghost-hover-background, var(--ui-color-muted, #f4f4f5))'
+    ),
+    "Expected ghost hover to fall back to --ui-color-muted, then #f4f4f5."
+  );
+  assertTrue(
+    styles.includes('[part="button"][data-variant="ghost"]:hover:not(:disabled)'),
+    "Expected a ghost hover rule."
+  );
+});
+
+test("Hover darkens via opacity instead of introducing new colors", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes('[part="button"]:hover:not(:disabled)'),
+    "Expected a global hover rule."
+  );
+  assertTrue(
+    styles.includes("opacity: 0.9"),
+    "Expected hover to darken via opacity 0.9."
+  );
+});
+
+test("Radius and font fall back through theme tokens", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes("var(--ui-button-radius, var(--ui-radius,"),
+    "Expected radius to fall back to --ui-radius."
+  );
+  assertTrue(
+    styles.includes("var(--ui-button-font-family, var(--ui-font-family,"),
+    "Expected font-family to fall back to --ui-font-family."
+  );
+  assertTrue(
+    styles.includes("var(--ui-button-font-size, var(--ui-font-size,"),
+    "Expected font-size to fall back to --ui-font-size."
+  );
+});
+
+test("Focus ring uses the ring token with a 2px offset", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-button-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected focus color to fall back to --ui-color-ring, then #a1a1aa."
+  );
+  assertTrue(
+    styles.includes("outline-offset: 2px"),
+    "Expected a 2px focus ring offset."
+  );
+});
+
+test("Shadow styles no longer reference the old blue palette", () => {
+  const element = createButtonElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    !styles.includes("#2563eb"),
+    "Expected the old blue #2563eb to be gone from button styles."
+  );
+});
+
 test("Consumer click listeners can observe activation", () => {
   const element = createButtonElement();
   element.setAttribute("label", "Click me");
