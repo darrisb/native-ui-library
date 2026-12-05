@@ -8,6 +8,10 @@ export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
 export { UITable, registerUITable } from "./table/ui-table.js";
 export {
+  NEUTRAL_THEME_CSS,
+  installNeutralTheme,
+} from "./theme/neutral-theme.js";
+export {
   formatCategory,
   granularityFromField,
   formatValue,
