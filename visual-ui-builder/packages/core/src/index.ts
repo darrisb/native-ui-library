@@ -36,6 +36,7 @@ export type { Binding, BindingTarget } from "./types/binding.js";
 export { ComponentRegistry } from "./registry/component-registry.js";
 
 export {
+  badgeDefinition,
   barChartDefinition,
   buttonDefinition,
   cardDefinition,

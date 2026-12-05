@@ -3,6 +3,7 @@ export {
   NativeComponentRegistry,
 } from "./native-component-registry.js";
 export {
+  registerBadge,
   registerButton,
   registerCard,
   registerDropdown,

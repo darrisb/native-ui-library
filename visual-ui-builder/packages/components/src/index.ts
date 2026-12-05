@@ -1,3 +1,4 @@
+export { UIBadge, registerUIBadge } from "./badge/ui-badge.js";
 export { UIButton, registerUIButton } from "./button/ui-button.js";
 export { UICard, registerUICard } from "./card/ui-card.js";
 export { UIText, registerUIText } from "./text/ui-text.js";
@@ -24,6 +25,7 @@ export {
 export {
   getNativeComponentRegistry,
   NativeComponentRegistry,
+  registerBadge,
   registerButton,
   registerCard,
   registerDropdown,

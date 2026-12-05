@@ -109,6 +109,36 @@ export const textDefinition: ComponentDefinition = {
   ]
 };
 
+export const badgeDefinition: ComponentDefinition = {
+  type: "badge",
+  name: "Badge",
+  category: "content",
+  description: "Small status pill such as proposed, confirmed, paid, or overdue.",
+  allowChildren: false,
+  properties: [
+    {
+      name: "label",
+      type: "string",
+      label: "Label",
+      defaultValue: ""
+    },
+    {
+      name: "tone",
+      type: "select",
+      label: "Tone",
+      defaultValue: "neutral",
+      choices: ["neutral", "success", "warning", "danger", "info"] as const
+    },
+    {
+      name: "variant",
+      type: "select",
+      label: "Variant",
+      defaultValue: "soft",
+      choices: ["soft", "solid", "outline"] as const
+    }
+  ]
+};
+
 export const dropdownDefinition: ComponentDefinition = {
   type: "dropdown",
   name: "Dropdown",
@@ -467,6 +497,7 @@ export const sampleDefinitions: readonly ComponentDefinition[] = [
   cardDefinition,
   buttonDefinition,
   textDefinition,
+  badgeDefinition,
   dropdownDefinition,
   inputDefinition,
   tableDefinition,
