@@ -29,6 +29,10 @@ npm run dev
 - `npm run dev` — Start the builder development server
 - `npm run build` — Build all workspace packages
 - `npm run typecheck` — Run TypeScript checks across workspaces
+- `npm run dev:json-renderer` — Start the standalone JSON renderer example (serves `index.html`, `data-bound.html` and `dashboard.html`)
+- `npm run build:json-renderer` — Build the standalone JSON renderer example
+- `npm run test:json-renderer` — Compile and run the JSON renderer example tests
+- `npm run pack:packages` — Build the four packages and write their tarballs to `release/`
 
 ## Schema versions
 
@@ -44,3 +48,62 @@ two-source Schema to Entity graph into a working read-only Orders list with a
 Customer relationship filter and pagination. See
 [`examples/schema-pages/README.md`](examples/schema-pages/README.md) for mock
 data details and instructions for connecting a running Schema to Entity server.
+
+## Components
+
+All components are native Web Components with Shadow DOM; they never fetch.
+Data arrives through attributes written by the renderer's binding adapters:
+`data-bound-rows` (JSON array of mapped records) plus the data source status
+attributes `data-ds-status` (`loading`, `ready`, `empty`, `error`) and
+`data-ds-error`.
+
+### `<ui-kpi>`
+
+Single metric value tile for dashboards.
+
+| Attribute        | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
+| `label`          | Visible label text above the value.                                      |
+| `value`          | Static value shown as given when no bound rows apply.                    |
+| `value-field`    | Row field to read when `data-bound-rows` is present (first row wins).    |
+| `format`         | One of `number`, `currency`, or `percent` (bound rows only).             |
+| `data-bound-rows`| JSON array written by the renderer's `rows` binding adapter.             |
+| `data-ds-status` | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
+| `data-ds-error`  | Error message shown when `data-ds-status` is `error`.                    |
+
+### `<ui-bar-chart>`
+
+Vertical bar chart drawn as SVG.
+
+| Attribute        | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
+| `title`          | Visible title above the chart, also the SVG `aria-label`.                |
+| `x-field`        | Row field providing the category label of each bar.                      |
+| `y-field`        | Row field providing the numeric value of each bar.                       |
+| `format`         | One of `number`, `currency`, or `percent`.                               |
+| `color`          | CSS color used to fill the bars (default `#2563eb`).                     |
+| `data-bound-rows`| JSON array written by the renderer's `rows` binding adapter.             |
+| `data-ds-status` | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
+| `data-ds-error`  | Error message shown when `data-ds-status` is `error`.                    |
+
+### `<ui-line-chart>`
+
+Multi-series line chart drawn as SVG.
+
+| Attribute        | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
+| `title`          | Visible title above the chart, also the SVG `aria-label`.                |
+| `x-field`        | Row field providing the category label of each point.                    |
+| `y-fields`       | Comma-separated row fields; one line per field.                          |
+| `format`         | One of `number`, `currency`, or `percent`.                               |
+| `data-bound-rows`| JSON array written by the renderer's `rows` binding adapter.             |
+| `data-ds-status` | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
+| `data-ds-error`  | Error message shown when `data-ds-status` is `error`.                    |
+
+### Dashboard example
+
+The three dashboard components work together in the standalone JSON renderer
+example: `examples/json-renderer/dashboard.html` renders two KPI tiles, a bar
+chart and a line chart fed by rows shaped like the Schema-to-Entity aggregate
+response (`created_at_month`, `sum_amount`, `count`). See
+`examples/json-renderer/README.md` for details.

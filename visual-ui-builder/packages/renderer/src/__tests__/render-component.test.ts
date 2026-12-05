@@ -102,6 +102,7 @@ function installMockDom(): void {
       "ui-dropdown",
       "ui-input",
       "ui-table",
+      "ui-kpi",
     ]);
       return defined.has(name) ? {} : undefined;
     },
@@ -124,6 +125,7 @@ const {
   registerDropdown,
   registerInput,
   registerTable,
+  registerKpi,
 } = await import("@visual-ui/components");
 const { renderComponent } = await import("../dom/render-component.js");
 
@@ -151,6 +153,7 @@ function createRegistries() {
   registerDropdown(metadataRegistry, nativeRegistry);
   registerInput(metadataRegistry, nativeRegistry);
   registerTable(metadataRegistry, nativeRegistry);
+  registerKpi(metadataRegistry, nativeRegistry);
   return { metadataRegistry, nativeRegistry };
 }
 
@@ -1152,6 +1155,75 @@ test("Calling registerTable twice does not throw", () => {
     threw = true;
   }
   assertTrue(!threw, "Expected second registerTable call to not throw.");
+});
+
+// -- KPI tests --
+
+test("KPI renders as ui-kpi element with mapped properties", () => {
+  const { metadataRegistry, nativeRegistry } = createRegistries();
+  const instance = {
+    id: "kpi-1",
+    type: "kpi",
+    properties: {
+      label: "Total revenue",
+      value: "12,480",
+      valueField: "revenue",
+      format: "currency",
+    },
+  };
+  const element = renderComponent(instance, { metadataRegistry, nativeRegistry });
+  assertEqual(element.nodeName, "ui-kpi");
+  assertEqual(element.getAttribute("label"), "Total revenue");
+  assertEqual(element.getAttribute("value"), "12,480");
+  assertEqual(element.getAttribute("value-field"), "revenue");
+  assertEqual(element.getAttribute("format"), "currency");
+});
+
+test("KPI with children is rejected", () => {
+  const { metadataRegistry, nativeRegistry } = createRegistries();
+  const instance = {
+    id: "kpi-parent",
+    type: "kpi",
+    properties: { label: "Parent" },
+    children: [
+      {
+        id: "text-child",
+        type: "text",
+        properties: { content: "Child" },
+      },
+    ],
+  };
+  let threw = false;
+  try {
+    renderComponent(instance, { metadataRegistry, nativeRegistry });
+  } catch (error) {
+    threw = true;
+    assertTrue(
+      error instanceof Error && error.message.includes("does not allow children"),
+      `Expected disallow-children error, got: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+  assertTrue(threw, "Expected KPI with children to throw.");
+});
+
+test("KPI invalid format value is rejected", () => {
+  const { metadataRegistry, nativeRegistry } = createRegistries();
+  const instance = {
+    id: "kpi-2",
+    type: "kpi",
+    properties: { label: "Metric", format: "invalid" },
+  };
+  let threw = false;
+  try {
+    renderComponent(instance, { metadataRegistry, nativeRegistry });
+  } catch (error) {
+    threw = true;
+    assertTrue(
+      error instanceof Error && error.message.includes("not one of the allowed"),
+      `Expected invalid select value error, got: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+  assertTrue(threw, "Expected invalid KPI format to throw.");
 });
 
 const passed = results.filter((result) => result.passed).length;

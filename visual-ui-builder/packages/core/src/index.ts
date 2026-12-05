@@ -36,10 +36,13 @@ export type { Binding, BindingTarget } from "./types/binding.js";
 export { ComponentRegistry } from "./registry/component-registry.js";
 
 export {
+  barChartDefinition,
   buttonDefinition,
   cardDefinition,
   dropdownDefinition,
   inputDefinition,
+  kpiDefinition,
+  lineChartDefinition,
   registerSampleDefinitions,
   sampleDefinitions,
   tableDefinition,
