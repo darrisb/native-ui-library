@@ -74,35 +74,51 @@ export function toNumber(value: unknown): number | null {
 /** Value formats supported by chart and KPI components. */
 export type ChartValueFormat = "number" | "currency" | "percent";
 
-/** Threshold above which values switch to compact notation (1.2M). */
-const COMPACT_THRESHOLD = 1_000_000;
+/**
+ * How a value is rendered: the exact, full number or a compact abbreviation.
+ * Tooltips and KPI values use `"exact"` (the default) so users can read the
+ * precise figure; axis tick labels use `"compact"` so one axis keeps a single
+ * abbreviation style instead of mixing `"$500,000.00"` with `"$1M"`.
+ */
+export type ValueStyle = "exact" | "compact";
+
+/** Threshold above which the compact style switches to compact notation. */
+const COMPACT_THRESHOLD = 1_000;
 
 /**
  * Formats a numeric value for display using `Intl.NumberFormat("en-US")`.
  *
- * - `number`   → grouped decimal, e.g. `1234.5` → `"1,234.5"`
- * - `currency` → currency string, e.g. `1234.5` → `"$1,234.50"`
- * - `percent`  → ratio as a percentage, e.g. `0.25` → `"25%"`
+ * The `"exact"` style (the default) always shows the full number:
+ * - `number`   → grouped decimal with up to 2 decimals, e.g. `1234.567` →
+ *   `"1,234.57"`
+ * - `currency` → currency string with exactly 2 decimals, e.g.
+ *   `18368749.06` → `"$18,368,749.06"`
+ * - `percent`  → ratio as a percentage with up to 1 decimal, e.g. `0.25` →
+ *   `"25%"`, `0.256` → `"25.6%"`
  *
- * Values at or above 1,000,000 (in magnitude) use compact notation, e.g.
- * `1200000` → `"1.2M"`, which keeps axis and KPI labels readable.
+ * The `"compact"` style keeps plain values below 1,000 and uses compact
+ * notation at or above 1,000 (in magnitude), e.g. `18400` → `"18.4K"`,
+ * `500000` → `"$500K"`, `1500000` → `"$1.5M"`.
  *
  * @param value    The numeric value to format.
  * @param format   The display format.
  * @param currency ISO currency code, only used by the `currency` format.
+ * @param style    Whether to show the exact number or compact notation.
  */
 export function formatValue(
   value: number,
   format: ChartValueFormat,
   currency = "USD",
+  style: ValueStyle = "exact",
 ): string {
-  const useCompact = Math.abs(value) >= COMPACT_THRESHOLD;
+  const useCompact = style === "compact" && Math.abs(value) >= COMPACT_THRESHOLD;
 
   if (format === "percent") {
     const formatter = new Intl.NumberFormat("en-US", {
       style: "percent",
-      maximumFractionDigits: useCompact ? 1 : 2,
-      notation: useCompact ? "compact" : "standard",
+      ...(useCompact
+        ? { notation: "compact" as const, maximumSignificantDigits: 3 }
+        : { maximumFractionDigits: 1 }),
     });
     return formatter.format(value);
   }
@@ -111,16 +127,19 @@ export function formatValue(
     const formatter = new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
-      maximumFractionDigits: useCompact ? 1 : 2,
-      notation: useCompact ? "compact" : "standard",
+      ...(useCompact
+        ? { notation: "compact" as const, maximumSignificantDigits: 3 }
+        : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     });
     return formatter.format(value);
   }
 
-  const formatter = new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 2,
-    notation: useCompact ? "compact" : "standard",
-  });
+  const formatter = new Intl.NumberFormat(
+    "en-US",
+    useCompact
+      ? { notation: "compact", maximumSignificantDigits: 3 }
+      : { maximumFractionDigits: 2 },
+  );
   return formatter.format(value);
 }
 

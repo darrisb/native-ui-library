@@ -1,6 +1,6 @@
 {
   "name": "@visual-ui/renderer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "Rendering and serialization logic for Visual UI Builder",
@@ -25,8 +25,8 @@
     "test:filter-link": "node dist/data-source/__tests__/filter-link.test.js"
   },
   "dependencies": {
-    "@visual-ui/core": "^0.3.0",
-    "@visual-ui/components": "^0.3.0"
+    "@visual-ui/core": "^0.3.1",
+    "@visual-ui/components": "^0.3.1"
   },
   "files": [
     "dist",
