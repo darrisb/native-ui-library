@@ -16,6 +16,16 @@ export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
 export { UITable, registerUITable } from "./table/ui-table.js";
 export {
+  UIToaster,
+  registerUIToaster,
+  showToast,
+  type ToastTone,
+  type ToastOptions,
+  type ToastTimerHandle,
+  type ToastTimers,
+  type ShowToastOptions,
+} from "./toast/ui-toaster.js";
+export {
   NEUTRAL_THEME_CSS,
   installNeutralTheme,
 } from "./theme/neutral-theme.js";
@@ -44,6 +54,7 @@ export {
   registerText,
   registerBarChart,
   registerLineChart,
+  registerToaster,
 } from "./registry/index.js";
 
 export {

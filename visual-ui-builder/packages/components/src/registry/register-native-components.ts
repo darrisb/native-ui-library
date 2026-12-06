@@ -10,6 +10,7 @@ import { registerText } from "../text/register-text.js";
 import { registerKpi } from "../kpi/register-kpi.js";
 import { registerBarChart } from "../bar-chart/register-bar-chart.js";
 import { registerLineChart } from "../line-chart/register-line-chart.js";
+import { registerToaster } from "../toast/register-toaster.js";
 import {
   getNativeComponentRegistry,
   NativeComponentRegistry,
@@ -26,6 +27,7 @@ export {
   registerText,
   registerBarChart,
   registerLineChart,
+  registerToaster,
 };
 
 /**
@@ -53,8 +55,8 @@ export function registerCard(
  * Registers all native components supported by this package.
  *
  * Currently registers Card, Text, Button, Badge, Dropdown, Input, Table,
- * KPI, Bar Chart, Line Chart, and Dialog. Other components will be added
- * here as their native implementations are introduced.
+ * KPI, Bar Chart, Line Chart, Dialog, and Toaster. Other components will be
+ * added here as their native implementations are introduced.
  *
  * @param metadataRegistry Core metadata registry for component definitions.
  * @param nativeRegistry Registry mapping component types to native tag names.
@@ -74,4 +76,5 @@ export function registerNativeComponents(
   registerBarChart(metadataRegistry, nativeRegistry);
   registerLineChart(metadataRegistry, nativeRegistry);
   registerDialog();
+  registerToaster();
 }

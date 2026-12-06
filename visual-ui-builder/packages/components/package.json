@@ -20,7 +20,7 @@
   "scripts": {
     "build": "tsc --build",
     "typecheck": "tsc --noEmit",
-    "test": "node dist/__tests__/integration.test.js && node dist/text/__tests__/ui-text.test.js && node dist/button/__tests__/ui-button.test.js && node dist/dropdown/__tests__/ui-dropdown.test.js && node dist/input/__tests__/ui-input.test.js && node dist/table/__tests__/ui-table.test.js && node dist/table/__tests__/table-cells.test.js && node dist/chart/__tests__/chart-data.test.js && node dist/kpi/__tests__/ui-kpi.test.js && node dist/bar-chart/__tests__/ui-bar-chart.test.js && node dist/line-chart/__tests__/ui-line-chart.test.js && node dist/badge/__tests__/ui-badge.test.js && node dist/dialog/__tests__/ui-dialog.test.js && node dist/theme/__tests__/neutral-theme.test.js"
+    "test": "node dist/__tests__/integration.test.js && node dist/text/__tests__/ui-text.test.js && node dist/button/__tests__/ui-button.test.js && node dist/dropdown/__tests__/ui-dropdown.test.js && node dist/input/__tests__/ui-input.test.js && node dist/table/__tests__/ui-table.test.js && node dist/table/__tests__/table-cells.test.js && node dist/chart/__tests__/chart-data.test.js && node dist/kpi/__tests__/ui-kpi.test.js && node dist/bar-chart/__tests__/ui-bar-chart.test.js && node dist/line-chart/__tests__/ui-line-chart.test.js && node dist/badge/__tests__/ui-badge.test.js && node dist/dialog/__tests__/ui-dialog.test.js && node dist/theme/__tests__/neutral-theme.test.js && node dist/toast/__tests__/ui-toaster.test.js"
   },
   "dependencies": {
     "@visual-ui/core": "^0.3.1"

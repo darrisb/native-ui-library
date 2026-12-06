@@ -15,4 +15,5 @@ export {
   registerText,
   registerBarChart,
   registerLineChart,
+  registerToaster,
 } from "./register-native-components.js";
