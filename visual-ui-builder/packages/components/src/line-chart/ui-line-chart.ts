@@ -8,6 +8,10 @@ import {
   SVG_NAMESPACE,
 } from "../chart/axis.js";
 import { applyChartStatus } from "../chart/state.js";
+import {
+  makeChartPointInteractive,
+  rawCategory,
+} from "../chart/interactive.js";
 import { formatValue, parseRows, toNumber } from "../chart/chart-data.js";
 
 const lineChartStyles = `
@@ -90,6 +94,22 @@ svg {
   font-size: 0.75rem;
   color: var(--ui-line-chart-error-color, var(--ui-color-danger, #dc2626));
 }
+
+/* Interactive points are focusable buttons; the attribute selector only ever
+   matches circles when the component opts in via the interactive attribute. */
+svg [role="button"] {
+  cursor: pointer;
+}
+
+svg [role="button"]:hover,
+svg [role="button"]:focus {
+  opacity: 0.8;
+}
+
+svg [role="button"]:focus {
+  outline: 2px solid var(--ui-line-chart-focus-color, var(--ui-color-ring, #a1a1aa));
+  outline-offset: 1px;
+}
 `;
 
 /** Fixed drawing surface; the svg scales to the host width via viewBox. */
@@ -137,6 +157,9 @@ function tooltipText(
  * - x-field:          row field providing the category label of each point
  * - y-fields:         comma-separated row fields, one line per field
  * - format:           one of number, currency, or percent
+ * - interactive:      boolean; when present every point becomes a focusable
+ *                     button that dispatches a bubbling, composed
+ *                     "point-click" event with the point's data in detail
  * - data-bound-rows:  JSON array written by the binding adapter
  * - data-ds-status:   one of loading, ready, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
@@ -160,6 +183,7 @@ export class UILineChart extends HTMLElement {
       "x-field",
       "y-fields",
       "format",
+      "interactive",
       "data-bound-rows",
       "data-ds-status",
       "data-ds-error",
@@ -265,6 +289,7 @@ export class UILineChart extends HTMLElement {
     const fields = this.yFields();
     const xField = this.getAttribute("x-field");
     const format = parseFormat(this.getAttribute("format"));
+    const interactive = this.getAttribute("interactive") !== null;
 
     this.renderLegend(fields);
 
@@ -359,12 +384,25 @@ export class UILineChart extends HTMLElement {
         const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
         // Tooltips always show the exact, full number even when the axis
         // uses compact tick labels.
-        tooltip.textContent = tooltipText(
+        const tooltipLabel = tooltipText(
           point.category,
           field,
           formatValue(point.value, format, "USD", "exact")
         );
+        tooltip.textContent = tooltipLabel;
         circle.appendChild(tooltip);
+
+        if (interactive) {
+          makeChartPointInteractive(this, circle, {
+            category: rawCategory(rows[point.index], xField),
+            label: point.category,
+            field,
+            value: point.value,
+            index: point.index,
+            ariaLabel: tooltipLabel,
+          });
+        }
+
         this.svgElement.appendChild(circle);
       }
     });

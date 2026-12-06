@@ -7,6 +7,10 @@ import {
   SVG_NAMESPACE,
 } from "../chart/axis.js";
 import { applyChartStatus } from "../chart/state.js";
+import {
+  makeChartPointInteractive,
+  rawCategory,
+} from "../chart/interactive.js";
 import { parseRows, toNumber, formatValue } from "../chart/chart-data.js";
 
 const barChartStyles = `
@@ -68,6 +72,22 @@ svg {
   font-size: 0.75rem;
   color: var(--ui-bar-chart-error-color, var(--ui-color-danger, #dc2626));
 }
+
+/* Interactive bars are focusable buttons; the attribute selector only ever
+   matches rects when the component opts in via the interactive attribute. */
+svg [role="button"] {
+  cursor: pointer;
+}
+
+svg [role="button"]:hover,
+svg [role="button"]:focus {
+  opacity: 0.8;
+}
+
+svg [role="button"]:focus {
+  outline: 2px solid var(--ui-bar-chart-focus-color, var(--ui-color-ring, #a1a1aa));
+  outline-offset: 1px;
+}
 `;
 
 /** Tooltip text for a bar; omits the category part when there is no label. */
@@ -90,7 +110,9 @@ const MAX_BARS = 24;
 
 interface BarPoint {
   readonly category: string;
+  readonly raw: string;
   readonly value: number;
+  readonly index: number;
 }
 
 /**
@@ -104,6 +126,9 @@ interface BarPoint {
  * - format:           one of number, currency, or percent
  * - color:            CSS color used to fill the bars; without it the bars
  *                     use the --ui-chart-1 theme token (see the .bar rule)
+ * - interactive:      boolean; when present every bar becomes a focusable
+ *                     button that dispatches a bubbling, composed
+ *                     "point-click" event with the point's data in detail
  * - data-bound-rows:  JSON array written by the binding adapter
  * - data-ds-status:   one of loading, ready, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
@@ -125,6 +150,7 @@ export class UIBarChart extends HTMLElement {
       "y-field",
       "format",
       "color",
+      "interactive",
       "data-bound-rows",
       "data-ds-status",
       "data-ds-error",
@@ -219,17 +245,23 @@ export class UIBarChart extends HTMLElement {
     // CSS rule; a color attribute overrides it with an inline style, since
     // SVG presentation attributes cannot hold var() chains.
     const colorAttribute = this.getAttribute("color");
+    const interactive = this.getAttribute("interactive") !== null;
 
     // Rows stay in data order; rows without a numeric y value are skipped.
     const points: BarPoint[] = [];
-    for (const row of visibleRows) {
+    visibleRows.forEach((row, index) => {
       const value =
         yField === null || yField === "" ? null : toNumber(row[yField]);
       if (value === null) {
-        continue;
+        return;
       }
-      points.push({ category: categoryLabel(row, xField), value });
-    }
+      points.push({
+        category: categoryLabel(row, xField),
+        raw: rawCategory(row, xField),
+        value,
+        index,
+      });
+    });
 
     const truncated = rowCount > MAX_BARS;
     const bars = truncated ? points.slice(0, MAX_BARS) : points;
@@ -275,11 +307,24 @@ export class UIBarChart extends HTMLElement {
       const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
       // Tooltips always show the exact, full number even when the axis uses
       // compact tick labels.
-      tooltip.textContent = tooltipText(
+      const tooltipLabel = tooltipText(
         point.category,
         formatValue(point.value, format, "USD", "exact")
       );
+      tooltip.textContent = tooltipLabel;
       rect.appendChild(tooltip);
+
+      if (interactive) {
+        makeChartPointInteractive(this, rect, {
+          category: point.raw,
+          label: point.category,
+          field: yField ?? "",
+          value: point.value,
+          index: point.index,
+          ariaLabel: tooltipLabel,
+        });
+      }
+
       this.svgElement.appendChild(rect);
 
       const category = document.createElementNS(SVG_NAMESPACE, "text");
