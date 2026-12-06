@@ -6,6 +6,7 @@ export {
   registerBadge,
   registerButton,
   registerCard,
+  registerDialog,
   registerDropdown,
   registerInput,
   registerKpi,

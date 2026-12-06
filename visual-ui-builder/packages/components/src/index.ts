@@ -5,6 +5,13 @@ export { UIText, registerUIText } from "./text/ui-text.js";
 export { UIKpi, registerUIKpi } from "./kpi/ui-kpi.js";
 export { UIBarChart, registerUIBarChart } from "./bar-chart/ui-bar-chart.js";
 export { UILineChart, registerUILineChart } from "./line-chart/ui-line-chart.js";
+export {
+  UIDialog,
+  registerUIDialog,
+  confirmDialog,
+  type ConfirmDialogOptions,
+  type DialogTone,
+} from "./dialog/ui-dialog.js";
 export { UIDropdown, registerUIDropdown } from "./dropdown/ui-dropdown.js";
 export { UIInput, registerUIInput } from "./input/ui-input.js";
 export { UITable, registerUITable } from "./table/ui-table.js";
@@ -28,6 +35,7 @@ export {
   registerBadge,
   registerButton,
   registerCard,
+  registerDialog,
   registerDropdown,
   registerInput,
   registerKpi,
