@@ -178,7 +178,9 @@ class MockNode {
   }
 }
 
-class MockShadowRoot extends MockNode {}
+class MockShadowRoot extends MockNode {
+  activeElement: MockElement | null = null;
+}
 
 class MockElement extends MockNode {
   readonly nodeName: string;
@@ -216,8 +218,22 @@ class MockElement extends MockNode {
     this.attributes.delete(name.toLowerCase());
   }
 
+  // Real browsers report document.activeElement as the shadow host when
+  // focus is inside a shadow tree, with the focused node reachable through
+  // host.shadowRoot.activeElement. The mock models the same contract.
   focus(): void {
-    getDocument().activeElement = this;
+    const documentMock = getDocument();
+    const active = documentMock.activeElement;
+    if (active && active.shadowRoot) {
+      active.shadowRoot.activeElement = null;
+    }
+    const host = findShadowHost(this);
+    if (host && host.shadowRoot) {
+      documentMock.activeElement = host;
+      host.shadowRoot.activeElement = this;
+    } else {
+      documentMock.activeElement = this;
+    }
   }
 
   attachShadow(_init: { mode: string }): MockShadowRoot {
@@ -237,6 +253,17 @@ class MockElement extends MockNode {
 }
 
 class MockHTMLElement extends MockElement {}
+
+function findShadowHost(node: MockNode): MockElement | null {
+  let current: MockNode | null = node.parentNode;
+  while (current) {
+    if (current instanceof MockShadowRoot) {
+      return current.parentNode as MockElement | null;
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
 
 interface MockDocument {
   createElement: (tagName: string) => MockElement;
@@ -326,6 +353,13 @@ function getShadowStyles(element: HTMLElement): string {
       child instanceof MockElement && child.nodeName === "style"
   );
   return styleElement?.textContent ?? "";
+}
+
+// The element a browser would consider focused: the node inside the host's
+// shadow tree, or the document-level active element when focus is outside.
+function getFocusedElement(): MockElement | null {
+  const active = getDocument().activeElement;
+  return active?.shadowRoot?.activeElement ?? active ?? null;
 }
 
 // === TESTS ===
@@ -518,11 +552,16 @@ test("Opening moves focus to the cancel button", () => {
   element.setAttribute("open", "");
 
   const cancelBtn = findPart(element, "cancel-button");
-  assertEqual(getDocument().activeElement, cancelBtn);
+  assertEqual(
+    getDocument().activeElement,
+    element as unknown as MockElement,
+    "Browsers report the shadow host as document.activeElement."
+  );
+  assertEqual(getFocusedElement(), cancelBtn);
 
   // Later attribute updates must not steal focus again.
   element.setAttribute("heading", "Still open");
-  assertEqual(getDocument().activeElement, cancelBtn);
+  assertEqual(getFocusedElement(), cancelBtn);
 });
 
 test("Closing restores focus to the previously focused element", () => {
@@ -548,15 +587,22 @@ test("Tab and Shift+Tab cycle between the panel's focusable elements", () => {
   const cancelBtn = findPart(element, "cancel-button");
   const confirmBtn = findPart(element, "confirm-button");
 
-  // Tab from the last focusable wraps to the first.
-  getDocument().activeElement = confirmBtn;
+  // Tab from the last focusable wraps to the first. The fake DOM models
+  // browser focus: document.activeElement stays on the host and the focused
+  // node is exposed through the host's shadow root.
+  confirmBtn!.focus();
+  assertEqual(
+    getDocument().activeElement,
+    element as unknown as MockElement,
+    "Browsers report the shadow host, not the shadow button."
+  );
   const forward = new MockEvent("keydown", { key: "Tab" });
   panel!.dispatchEvent(forward);
   assertTrue(forward.defaultPrevented, "Wrap should prevent default Tab.");
-  assertEqual(getDocument().activeElement, cancelBtn);
+  assertEqual(getFocusedElement(), cancelBtn);
 
   // Shift+Tab from the first focusable wraps to the last.
-  getDocument().activeElement = cancelBtn;
+  cancelBtn!.focus();
   const backward = new MockEvent("keydown", {
     key: "Tab",
     shiftKey: true,
@@ -566,10 +612,10 @@ test("Tab and Shift+Tab cycle between the panel's focusable elements", () => {
     backward.defaultPrevented,
     "Wrap should prevent default Shift+Tab."
   );
-  assertEqual(getDocument().activeElement, confirmBtn);
+  assertEqual(getFocusedElement(), confirmBtn);
 
   // Tab in the middle moves forward without intercepting.
-  getDocument().activeElement = cancelBtn;
+  cancelBtn!.focus();
   const middle = new MockEvent("keydown", { key: "Tab" });
   panel!.dispatchEvent(middle);
   assertEqual(
@@ -578,9 +624,11 @@ test("Tab and Shift+Tab cycle between the panel's focusable elements", () => {
     "Middle Tab must not be prevented."
   );
 
-  // Focus outside the panel's own controls (e.g. slotted content): inert.
+  // Focus on slotted content keeps the native forward tab order, but
+  // Shift+Tab must wrap to the last control instead of escaping the modal.
   const slotted = new MockElement("input");
-  getDocument().activeElement = slotted;
+  (element as unknown as MockElement).appendChild(slotted);
+  slotted.focus();
   const slottedTab = new MockEvent("keydown", { key: "Tab" });
   panel!.dispatchEvent(slottedTab);
   assertEqual(
@@ -588,6 +636,39 @@ test("Tab and Shift+Tab cycle between the panel's focusable elements", () => {
     false,
     "Slotted content must keep the native tab order."
   );
+
+  const slottedBackward = new MockEvent("keydown", {
+    key: "Tab",
+    shiftKey: true,
+  });
+  panel!.dispatchEvent(slottedBackward);
+  assertTrue(
+    slottedBackward.defaultPrevented,
+    "Shift+Tab from slotted content must be clamped to the modal."
+  );
+  assertEqual(getFocusedElement(), confirmBtn);
+
+  // Focus on the host itself: both directions clamp to the panel controls.
+  element.focus();
+  const hostTab = new MockEvent("keydown", { key: "Tab" });
+  panel!.dispatchEvent(hostTab);
+  assertTrue(
+    hostTab.defaultPrevented,
+    "Tab from the host must be clamped to the modal."
+  );
+  assertEqual(getFocusedElement(), cancelBtn);
+
+  element.focus();
+  const hostBackward = new MockEvent("keydown", {
+    key: "Tab",
+    shiftKey: true,
+  });
+  panel!.dispatchEvent(hostBackward);
+  assertTrue(
+    hostBackward.defaultPrevented,
+    "Shift+Tab from the host must be clamped to the modal."
+  );
+  assertEqual(getFocusedElement(), confirmBtn);
 });
 
 test("Shadow styles fall back to theme tokens", () => {

@@ -155,7 +155,9 @@ export type ConfirmDialogOptions = {
  * Behaviour:
  * - Opening moves focus to the cancel button and remembers the previously
  *   focused element; closing restores focus to it.
- * - Tab and Shift+Tab cycle between the panel's focusable elements.
+ * - Tab and Shift+Tab cycle between the panel's focusable elements and wrap
+ *   at the first and last one so focus cannot escape the modal, even when it
+ *   sits on slotted content or the host itself.
  * - Escape and a backdrop click cancel.
  * - Confirm and cancel set open=false and dispatch "dialog-confirm" or
  *   "dialog-cancel" (bubbling, composed) on the host.
@@ -328,11 +330,26 @@ export class UIDialog extends HTMLElement {
       return;
     }
 
-    const active = document.activeElement as HTMLElement | null;
+    // While focus is inside the shadow tree a browser reports
+    // document.activeElement as this host, never a shadow-internal node, so
+    // read the shadow root first and fall back to the document for slotted
+    // light-DOM content or host-level focus.
+    const active = (this.shadowRoot?.activeElement ??
+      document.activeElement) as HTMLElement | null;
     const index = active ? focusable.indexOf(active) : -1;
     if (index === -1) {
-      // Focus is outside the panel's own controls (e.g. slotted content);
-      // leave the native tab order alone.
+      // Focus is on slotted light-DOM content or the host itself. Shift+Tab
+      // from there walks out of the modal, so wrap to the last panel control.
+      // Forward Tab from slotted content reaches the panel's own controls
+      // through the native order, but forward Tab from the host itself would
+      // escape the dialog, so wrap to the first panel control.
+      if (event.shiftKey) {
+        event.preventDefault();
+        focusable[focusable.length - 1].focus();
+      } else if (active === this) {
+        event.preventDefault();
+        focusable[0].focus();
+      }
       return;
     }
 
