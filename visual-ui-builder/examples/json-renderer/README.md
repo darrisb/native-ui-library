@@ -437,6 +437,30 @@ custom elements, and wires a mock fetch adapter so the page runs with no live
 network. In production the mock is replaced by the browser's native fetch and
 the same CORS requirements as the data-bound example apply.
 
+## Theme showcase
+
+`theme.html` + `theme-main.ts` form a standalone page that shows the neutral
+theme and the newer components working together **without** a JSON document or
+the renderer: `theme-main.ts` calls `installNeutralTheme()` and
+`registerNativeComponents()`, then builds the DOM directly with document
+createElement. It demonstrates:
+
+- a light/dark toggle that sets `data-theme` on `<html>`,
+- buttons in each variant, a card containing an input and a dropdown,
+- badges in every tone (`neutral`, `success`, `warning`, `danger`, `info`) and
+  appearance,
+- a `<ui-table>` using all eight cell types (text, number, currency, percent,
+  date, badge, link, button) over `data-bound-rows`,
+- an interactive `<ui-bar-chart>` that calls `showToast()` on `point-click`,
+- a button that opens `confirmDialog()`.
+
+Run it with:
+
+```bash
+npm run dev:json-renderer
+# then open http://localhost:5174/theme.html
+```
+
 ## Scope
 
 - This example supports **root-level Card, Text, Button, Dropdown, and Input
