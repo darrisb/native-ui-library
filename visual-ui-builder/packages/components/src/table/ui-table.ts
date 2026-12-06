@@ -1,3 +1,8 @@
+import { normalizeTableColumn } from "@visual-ui/core";
+import type { TableColumn } from "@visual-ui/core";
+import { isNumericColumn, renderCellContent } from "./cells.js";
+import type { TableRowRecord } from "./cells.js";
+
 // Every --ui-table-* variable keeps priority; each one falls back to a
 // neutral theme token (--ui-color-*, --ui-radius, --ui-font-*) and then to a
 // literal default, so the table looks neutral with or without the theme.
@@ -52,6 +57,17 @@ const tableStyles = `
 [part="cell"] {
   padding: var(--ui-table-cell-padding, 0.5rem 0.75rem);
   border-bottom: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
+}
+
+[part="cell"][data-align="right"] {
+  text-align: right;
+}
+
+/* ui-button has no size attribute; a button cell shrinks it by overriding
+   the host's --ui-button-* variables, which inherit into its shadow root. */
+[part="cell"] ui-button {
+  --ui-button-padding: var(--ui-table-cell-button-padding, 0.25rem 0.5rem);
+  --ui-button-font-size: var(--ui-table-cell-button-font-size, 0.875rem);
 }
 
 [part="row"]:hover [part="cell"] {
@@ -109,20 +125,11 @@ const tableStyles = `
 }
 `;
 
-type TableColumn = {
-  field: string;
-  label: string;
-};
-
-type RowRecord = {
-  readonly [field: string]: string | number | boolean | null;
-};
-
 type DataSourceStatus = "idle" | "loading" | "empty" | "error";
 
 const DEFAULT_PAGE_SIZE = 10;
 
-function isRecord(value: unknown): value is RowRecord {
+function isRecord(value: unknown): value is TableRowRecord {
   return (
     typeof value === "object" && value !== null && !Array.isArray(value)
   );
@@ -139,16 +146,10 @@ function parseColumnsJSON(value: string | null): TableColumn[] | null {
     }
     const columns: TableColumn[] = [];
     for (const item of parsed) {
-      if (!isRecord(item) || typeof item.field !== "string" || item.field === "") {
-        continue;
+      const column = normalizeTableColumn(item);
+      if (column !== null) {
+        columns.push(column);
       }
-      columns.push({
-        field: item.field,
-        label:
-          typeof item.label === "string" && item.label !== ""
-            ? item.label
-            : item.field,
-      });
     }
     return columns;
   } catch {
@@ -156,7 +157,7 @@ function parseColumnsJSON(value: string | null): TableColumn[] | null {
   }
 }
 
-function parseRowsJSON(value: string | null): RowRecord[] | null {
+function parseRowsJSON(value: string | null): TableRowRecord[] | null {
   if (value === null || value.trim() === "") {
     return null;
   }
@@ -182,18 +183,11 @@ function parsePageSize(value: string | null): number {
   return parsed;
 }
 
-function deriveColumns(rows: readonly RowRecord[]): TableColumn[] {
+function deriveColumns(rows: readonly TableRowRecord[]): TableColumn[] {
   if (rows.length === 0) {
     return [];
   }
   return Object.keys(rows[0]).map((field) => ({ field, label: field }));
-}
-
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  return String(value);
 }
 
 function getStatus(el: UITable): DataSourceStatus {
@@ -212,7 +206,12 @@ function getStatus(el: UITable): DataSourceStatus {
  * or sort orders by firing events that the host page or binding layer handles.
  *
  * Supported attributes:
- * - columns:          JSON array of {field, label}; when absent, columns are
+ * - columns:          JSON array of {field, label} objects, each with an
+ *                     optional type ("text" | "number" | "currency" |
+ *                     "percent" | "date" | "badge" | "link" | "button",
+ *                     default "text") and an optional options object
+ *                     (currency, tones, href, target, label, action) whose
+ *                     meaning depends on the type; when absent, columns are
  *                     derived from the keys of the first row
  * - page-size:        rows per page for the pagination buttons (default 10)
  * - sort:             current sort order, e.g. "name" or "-name"
@@ -488,7 +487,7 @@ export class UITable extends HTMLElement {
   }
 
   private renderTbodyRows(
-    rows: readonly RowRecord[],
+    rows: readonly TableRowRecord[],
     columns: readonly TableColumn[],
   ): void {
     if (rows.length === 0 || columns.length === 0) {
@@ -503,7 +502,15 @@ export class UITable extends HTMLElement {
       for (const column of columns) {
         const td = document.createElement("td");
         td.setAttribute("part", "cell");
-        td.textContent = cellText(row[column.field]);
+        if (isNumericColumn(column)) {
+          td.setAttribute("data-align", "right");
+        }
+        const content = renderCellContent(document, column, row);
+        if (typeof content === "string") {
+          td.textContent = content;
+        } else {
+          td.appendChild(content);
+        }
         tr.appendChild(td);
       }
       children.push(tr);

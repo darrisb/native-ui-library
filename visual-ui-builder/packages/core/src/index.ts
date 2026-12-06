@@ -101,5 +101,12 @@ export {
 export type { DropdownOption as StaticDropdownOption } from "./data/parse-static-options.js";
 export { parseStaticOptions } from "./data/parse-static-options.js";
 
-export type { TableColumn } from "./data/parse-table-columns.js";
-export { parseTableColumns } from "./data/parse-table-columns.js";
+export type {
+  TableColumn,
+  TableCellOptions,
+  TableCellType,
+} from "./data/parse-table-columns.js";
+export {
+  parseTableColumns,
+  normalizeTableColumn,
+} from "./data/parse-table-columns.js";

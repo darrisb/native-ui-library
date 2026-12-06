@@ -50,6 +50,18 @@
   border-bottom: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
 }
 
+[part="cell"][data-align="right"] {
+  text-align: right;
+}
+
+[part="cell"] ui-button {
+  --ui-button-padding: var(
+    --ui-table-cell-button-padding,
+    0.25rem 0.5rem
+  );
+  --ui-button-font-size: var(--ui-table-cell-button-font-size, 0.875rem);
+}
+
 [part="row"]:hover [part="cell"] {
   background: var(--ui-table-row-hover-background, var(--ui-color-muted, #f4f4f5));
 }
