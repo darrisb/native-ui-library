@@ -91,10 +91,67 @@ class MockStyle {
   }
 }
 
+class MockEvent {
+  readonly type: string;
+  readonly bubbles: boolean;
+  readonly composed: boolean;
+  readonly detail: Record<string, unknown>;
+  readonly key: string;
+  defaultPrevented = false;
+  propagationStopped = false;
+
+  constructor(
+    type: string,
+    options: {
+      bubbles?: boolean;
+      composed?: boolean;
+      detail?: Record<string, unknown>;
+      key?: string;
+    } = {}
+  ) {
+    this.type = type;
+    this.bubbles = options.bubbles ?? false;
+    this.composed = options.composed ?? false;
+    this.detail = options.detail ?? {};
+    this.key = options.key ?? "";
+  }
+
+  preventDefault(): void {
+    this.defaultPrevented = true;
+  }
+
+  stopPropagation(): void {
+    this.propagationStopped = true;
+  }
+}
+
 class MockNode {
   children: MockNode[] = [];
   private text: string = "";
+  private listeners = new Map<string, Array<(event: MockEvent) => void>>();
   parentNode: MockNode | null = null;
+
+  addEventListener(type: string, listener: (event: MockEvent) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  dispatchEvent(event: MockEvent): boolean {
+    const list = this.listeners.get(event.type) ?? [];
+    for (const listener of list) {
+      if (event.propagationStopped) {
+        break;
+      }
+      listener(event);
+    }
+
+    if (event.bubbles && !event.propagationStopped && this.parentNode) {
+      this.parentNode.dispatchEvent(event);
+    }
+
+    return !event.defaultPrevented;
+  }
 
   appendChild(child: MockNode): MockNode {
     child.parentNode = this;
@@ -165,6 +222,7 @@ class MockHTMLElement extends MockElement {}
 function installMockDom(): void {
   const globals = globalThis as Record<string, unknown>;
   globals.HTMLElement = MockHTMLElement;
+  globals.CustomEvent = MockEvent;
 
   globals.document = {
     createElement: (tagName: string): MockElement => new MockElement(tagName),
@@ -223,6 +281,18 @@ function findSvg(element: HTMLElement): MockElement | undefined {
   );
 }
 
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
+}
+
 function findPaths(svg: MockElement): MockElement[] {
   return svg.children.filter(
     (child): child is MockElement =>
@@ -271,8 +341,10 @@ test("Two y-fields draw two paths and a legend", () => {
   assertTrue(svg !== undefined, "Expected an svg element.");
   const paths = findPaths(svg!);
   assertEqual(paths.length, 2, "Expected one path per y-field.");
-  assertEqual(paths[0].getAttribute("stroke"), "#2563eb");
-  assertEqual(paths[1].getAttribute("stroke"), "#16a34a");
+  // Colors resolve through --ui-chart-N tokens via style attributes, because
+  // SVG presentation attributes cannot hold var() chains.
+  assertEqual(paths[0].getAttribute("style"), "stroke: var(--ui-chart-1, #2563eb)");
+  assertEqual(paths[1].getAttribute("style"), "stroke: var(--ui-chart-2, #16a34a)");
 
   const legend = findPart(element, "legend");
   assertTrue(legend !== undefined, "Expected a legend part.");
@@ -297,12 +369,12 @@ test("Two y-fields draw two paths and a legend", () => {
   assertEqual(nameOf(items[1]), "lastYear");
   assertEqual(
     (items[0].children[0] as MockElement).getAttribute("style"),
-    "background: #2563eb",
+    "background: var(--ui-chart-1, #2563eb)",
     "Expected the first line color in the legend."
   );
   assertEqual(
     (items[1].children[0] as MockElement).getAttribute("style"),
-    "background: #16a34a",
+    "background: var(--ui-chart-2, #16a34a)",
     "Expected the second line color in the legend."
   );
 });
@@ -394,8 +466,8 @@ test("A field with no numeric values still draws its path", () => {
     "Expected the missing field to keep empty path data."
   );
   assertEqual(
-    paths[1].getAttribute("stroke"),
-    "#16a34a",
+    paths[1].getAttribute("style"),
+    "stroke: var(--ui-chart-2, #16a34a)",
     "Expected the missing field's path to keep its line color."
   );
   assertEqual(findCircles(svg!).length, 2, "Expected circles only for points.");
@@ -611,6 +683,172 @@ test("Changing attributes re-renders the chart", () => {
 
   element.setAttribute("y-fields", "m,n");
   assertEqual(findPaths(svg!).length, 2, "Expected two paths after re-render.");
+});
+
+// Two fields over plain (non-date) categories: the raw category equals the
+// label, and points are appended field-by-field (two per row, thisYear first).
+const INTERACTIVE_ROWS =
+  '[{"month":"Jan","thisYear":10,"lastYear":8},{"month":"Feb","thisYear":12,"lastYear":9}]';
+
+function createInteractiveLineChart(): HTMLElement {
+  const element = createLineChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-fields", "thisYear,lastYear");
+  element.setAttribute("interactive", "");
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  return element;
+}
+
+/** Attaches a point-click listener to the host and collects the events. */
+function collectPointClicks(element: HTMLElement): MockEvent[] {
+  const events: MockEvent[] = [];
+  (element as unknown as MockNode).addEventListener("point-click", (event) => {
+    events.push(event);
+  });
+  return events;
+}
+
+function interactiveLineCircles(element: HTMLElement): MockElement[] {
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  return findCircles(svg!);
+}
+
+test("Interactive points are focusable buttons with an aria-label", () => {
+  const element = createInteractiveLineChart();
+  const circles = interactiveLineCircles(element);
+  assertEqual(circles.length, 4, "Test setup: expected four circles.");
+
+  for (const circle of circles) {
+    assertEqual(circle.getAttribute("tabindex"), "0", "Expected tabindex 0.");
+    assertEqual(
+      circle.getAttribute("role"),
+      "button",
+      "Expected role button."
+    );
+    // The accessible name mirrors the tooltip text.
+    assertEqual(
+      circle.getAttribute("aria-label"),
+      tooltipOf(circle),
+      "Expected the aria-label to equal the tooltip text."
+    );
+  }
+
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes('svg [role="button"]'),
+    "Expected cursor/hover/focus styles for interactive shapes."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-line-chart-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected the focus ring to fall back to the theme tokens."
+  );
+});
+
+test("Clicking an interactive point dispatches point-click with its field", () => {
+  const element = createInteractiveLineChart();
+  const events = collectPointClicks(element);
+  const circles = interactiveLineCircles(element);
+
+  circles[0].dispatchEvent(new MockEvent("click"));
+  assertEqual(events.length, 1, "Expected one point-click event.");
+  const detail = events[0].detail;
+  assertEqual(detail.category, "Jan", "Expected the raw x value.");
+  assertEqual(detail.label, "Jan", "Expected the formatted category.");
+  assertEqual(detail.field, "thisYear", "Expected the series field name.");
+  assertEqual(detail.value, 10, "Expected the numeric value.");
+  assertEqual(detail.index, 0, "Expected the row index.");
+  assertTrue(events[0].bubbles, "Expected the event to bubble.");
+  assertTrue(events[0].composed, "Expected the event to be composed.");
+
+  // Circles render field-by-field, so index 2 is the first lastYear point.
+  circles[2].dispatchEvent(new MockEvent("click"));
+  assertEqual(events.length, 2, "Expected the second click to dispatch.");
+  assertEqual(events[1].detail.field, "lastYear");
+  assertEqual(events[1].detail.value, 8);
+  assertEqual(events[1].detail.index, 0, "Expected the first row index.");
+});
+
+test("Enter and Space activate an interactive point, other keys do not", () => {
+  const element = createInteractiveLineChart();
+  const events = collectPointClicks(element);
+  const circles = interactiveLineCircles(element);
+
+  const enter = new MockEvent("keydown", { key: "Enter" });
+  circles[0].dispatchEvent(enter);
+  assertEqual(events.length, 1, "Expected Enter to dispatch point-click.");
+  assertEqual(events[0].detail.value, 10, "Expected the first point value.");
+  assertTrue(enter.defaultPrevented, "Expected Enter to be prevented.");
+
+  const space = new MockEvent("keydown", { key: " " });
+  circles[1].dispatchEvent(space);
+  assertEqual(events.length, 2, "Expected Space to dispatch point-click.");
+  assertEqual(events[1].detail.index, 1, "Expected the second row index.");
+  assertTrue(space.defaultPrevented, "Expected Space to be prevented.");
+
+  const other = new MockEvent("keydown", { key: "a" });
+  circles[0].dispatchEvent(other);
+  assertEqual(events.length, 2, "Expected other keys to dispatch nothing.");
+  assertTrue(
+    !other.defaultPrevented,
+    "Expected other keys not to be prevented."
+  );
+});
+
+test("Without interactive points have no button semantics or events", () => {
+  const element = createLineChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-fields", "thisYear,lastYear");
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  const events = collectPointClicks(element);
+  const circles = interactiveLineCircles(element);
+  assertEqual(circles.length, 4, "Test setup: expected four circles.");
+
+  assertTrue(
+    circles[0].getAttribute("tabindex") === null,
+    "Expected no tabindex without interactive."
+  );
+  assertTrue(
+    circles[0].getAttribute("role") === null,
+    "Expected no role without interactive."
+  );
+
+  circles[0].dispatchEvent(new MockEvent("click"));
+  circles[0].dispatchEvent(new MockEvent("keydown", { key: "Enter" }));
+  assertEqual(events.length, 0, "Expected no events without interactive.");
+});
+
+test("Re-rendering an interactive chart replaces points without duplicating listeners", () => {
+  const element = createLineChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-fields", "thisYear");
+  element.setAttribute("interactive", "");
+  element.setAttribute(
+    "data-bound-rows",
+    '[{"month":"Jan","thisYear":10}]'
+  );
+  assertEqual(
+    interactiveLineCircles(element).length,
+    1,
+    "Test setup: expected one circle."
+  );
+  const events = collectPointClicks(element);
+
+  element.setAttribute("y-fields", "thisYear,lastYear");
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  const circles = interactiveLineCircles(element);
+  assertEqual(circles.length, 4, "Expected re-render with four circles.");
+
+  // The re-rendered shape carries exactly one listener: replaceChildren drops
+  // the old shapes together with theirs.
+  circles[0].dispatchEvent(new MockEvent("click"));
+  assertEqual(
+    events.length,
+    1,
+    "Expected exactly one event from a re-rendered circle."
+  );
 });
 
 test("registerUILineChart defines the ui-line-chart custom element", () => {

@@ -1,42 +1,30 @@
+// Every --ui-dropdown-* variable keeps priority; each one falls back to a
+// neutral theme token (--ui-color-*, --ui-radius, --ui-font-*) and then to a
+// literal default, so the dropdown looks neutral with or without the theme.
 const dropdownStyles = `
 :host {
   display: block;
-  --ui-dropdown-font-size: 1rem;
-  --ui-dropdown-font-family: inherit;
-  --ui-dropdown-padding: 0.375rem 0.75rem;
-  --ui-dropdown-border-color: #d1d5db;
-  --ui-dropdown-border-radius: 0.375rem;
-  --ui-dropdown-background: #ffffff;
-  --ui-dropdown-color: #111827;
-  --ui-dropdown-label-color: #374151;
-  --ui-dropdown-label-font-size: 0.875rem;
-  --ui-dropdown-label-font-weight: 500;
-  --ui-dropdown-disabled-opacity: 0.5;
-  --ui-dropdown-focus-color: #2563eb;
-  --ui-dropdown-error-color: #dc2626;
-  --ui-dropdown-error-background: #fef2f2;
-  --ui-dropdown-placeholder-color: #9ca3af;
 }
 
 [part="label"] {
   display: block;
   margin-bottom: 0.25rem;
-  font-family: var(--ui-dropdown-font-family);
-  font-size: var(--ui-dropdown-label-font-size);
-  font-weight: var(--ui-dropdown-label-font-weight);
-  color: var(--ui-dropdown-label-color);
+  font-family: var(--ui-dropdown-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-dropdown-label-font-size, 0.875rem);
+  font-weight: var(--ui-dropdown-label-font-weight, 500);
+  color: var(--ui-dropdown-label-color, var(--ui-color-foreground, #09090b));
 }
 
 [part="select"] {
   display: block;
   width: 100%;
-  padding: var(--ui-dropdown-padding);
-  border: 1px solid var(--ui-dropdown-border-color);
-  border-radius: var(--ui-dropdown-border-radius);
-  background: var(--ui-dropdown-background);
-  color: var(--ui-dropdown-color);
-  font-family: var(--ui-dropdown-font-family);
-  font-size: var(--ui-dropdown-font-size);
+  padding: var(--ui-dropdown-padding, 0.375rem 0.75rem);
+  border: 1px solid var(--ui-dropdown-border-color, var(--ui-color-input, #e4e4e7));
+  border-radius: var(--ui-dropdown-border-radius, var(--ui-radius, 0.375rem));
+  background: var(--ui-dropdown-background, var(--ui-color-background, #ffffff));
+  color: var(--ui-dropdown-color, var(--ui-color-foreground, #09090b));
+  font-family: var(--ui-dropdown-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-dropdown-font-size, var(--ui-font-size, 1rem));
   line-height: 1.5;
   appearance: auto;
   cursor: pointer;
@@ -44,29 +32,29 @@ const dropdownStyles = `
 }
 
 [part="select"]:disabled {
-  opacity: var(--ui-dropdown-disabled-opacity);
+  opacity: var(--ui-dropdown-disabled-opacity, 0.5);
   cursor: not-allowed;
 }
 
 [part="select"]:focus-visible {
-  outline: 2px solid var(--ui-dropdown-focus-color);
+  outline: 2px solid var(--ui-dropdown-focus-color, var(--ui-color-ring, #a1a1aa));
   outline-offset: 1px;
-  border-color: var(--ui-dropdown-focus-color);
+  border-color: var(--ui-dropdown-focus-color, var(--ui-color-ring, #a1a1aa));
 }
 
 [part="select"][aria-invalid="true"] {
-  border-color: var(--ui-dropdown-error-color);
-  background: var(--ui-dropdown-error-background);
+  border-color: var(--ui-dropdown-error-color, var(--ui-color-danger, #dc2626));
+  background: var(--ui-dropdown-error-background, var(--ui-color-danger-muted, #fef2f2));
 }
 
 [part="error"] {
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: var(--ui-dropdown-error-color);
+  color: var(--ui-dropdown-error-color, var(--ui-color-danger, #dc2626));
 }
 
 option[disabled] {
-  color: var(--ui-dropdown-placeholder-color);
+  color: var(--ui-dropdown-placeholder-color, var(--ui-color-muted-foreground, #71717a));
 }
 `;
 

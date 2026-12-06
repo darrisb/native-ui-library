@@ -446,6 +446,97 @@ test("Label element is linked to the select via for/id", () => {
   assertEqual(labelFor, selectId, "Label 'for' should match select 'id'.");
 });
 
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
+}
+
+test("Dropdown shadow styles fall back to theme tokens", () => {
+  const element = createDropdownElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-background, var(--ui-color-background, #ffffff))"
+    ),
+    "Expected the background to fall back to --ui-color-background."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-border-color, var(--ui-color-input, #e4e4e7))"
+    ),
+    "Expected the border to fall back to --ui-color-input."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-border-radius, var(--ui-radius, 0.375rem))"
+    ),
+    "Expected the radius to fall back to --ui-radius."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the text color to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected the focus ring to fall back to --ui-color-ring."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-placeholder-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the placeholder option to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes("var(--ui-dropdown-label-font-weight, 500)"),
+    "Expected the label weight to default to 500."
+  );
+  assertTrue(
+    styles.includes("var(--ui-dropdown-label-color, var(--ui-color-foreground, #09090b))"),
+    "Expected the label color to fall back to --ui-color-foreground."
+  );
+});
+
+test("Dropdown error styling uses the danger tokens", () => {
+  const element = createDropdownElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error border/text to fall back to --ui-color-danger."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-dropdown-error-background, var(--ui-color-danger-muted, #fef2f2))"
+    ),
+    "Expected the error background to fall back to --ui-color-danger-muted."
+  );
+});
+
+test("Dropdown shadow styles no longer reference the old blue palette", () => {
+  const element = createDropdownElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    !styles.includes("#2563eb"),
+    "Expected the old blue #2563eb to be gone from dropdown styles."
+  );
+  assertTrue(
+    !styles.includes("#d1d5db") && !styles.includes("#111827"),
+    "Expected the old gray palette to be gone from dropdown styles."
+  );
+});
+
 test("registerUIDropdown defines the ui-dropdown custom element", () => {
   registerUIDropdown();
   assertTrue(

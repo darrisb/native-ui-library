@@ -1,78 +1,82 @@
+import { normalizeTableColumn } from "@visual-ui/core";
+import type { TableColumn } from "@visual-ui/core";
+import { isNumericColumn, renderCellContent } from "./cells.js";
+import type { TableRowRecord } from "./cells.js";
+
+// Every --ui-table-* variable keeps priority; each one falls back to a
+// neutral theme token (--ui-color-*, --ui-radius, --ui-font-*) and then to a
+// literal default, so the table looks neutral with or without the theme.
 const tableStyles = `
 :host {
   display: block;
-  --ui-table-font-size: 1rem;
-  --ui-table-font-family: inherit;
-  --ui-table-cell-padding: 0.5rem 0.75rem;
-  --ui-table-border-color: #d1d5db;
-  --ui-table-border-radius: 0.375rem;
-  --ui-table-background: #ffffff;
-  --ui-table-color: #111827;
-  --ui-table-header-background: #f9fafb;
-  --ui-table-header-color: #374151;
-  --ui-table-header-font-weight: 600;
-  --ui-table-row-hover-background: #f3f4f6;
-  --ui-table-message-color: #6b7280;
-  --ui-table-disabled-opacity: 0.5;
-  --ui-table-focus-color: #2563eb;
-  --ui-table-error-color: #dc2626;
-  --ui-table-error-background: #fef2f2;
+  overflow-x: auto;
 }
 
 [part="table"] {
   width: 100%;
   border-collapse: collapse;
-  border: 1px solid var(--ui-table-border-color);
-  background: var(--ui-table-background);
-  color: var(--ui-table-color);
-  font-family: var(--ui-table-font-family);
-  font-size: var(--ui-table-font-size);
+  border: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
+  background: var(--ui-table-background, var(--ui-color-background, #ffffff));
+  color: var(--ui-table-color, var(--ui-color-foreground, #09090b));
+  font-family: var(--ui-table-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-table-font-size, var(--ui-font-size, 1rem));
   line-height: 1.5;
 }
 
 [part="header"] {
   padding: 0;
-  background: var(--ui-table-header-background);
-  color: var(--ui-table-header-color);
+  background: var(--ui-table-header-background, transparent);
+  color: var(--ui-table-header-color, var(--ui-color-muted-foreground, #71717a));
   text-align: left;
-  border-bottom: 1px solid var(--ui-table-border-color);
+  border-bottom: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
 }
 
 [part="header-button"] {
   display: block;
   width: 100%;
-  padding: var(--ui-table-cell-padding);
+  padding: var(--ui-table-cell-padding, 0.5rem 0.75rem);
   border: none;
   background: transparent;
   color: inherit;
   font-family: inherit;
   font-size: inherit;
-  font-weight: var(--ui-table-header-font-weight);
+  font-weight: var(--ui-table-header-font-weight, 500);
   text-align: left;
   cursor: pointer;
 }
 
 [part="header-button"]:hover {
-  background: var(--ui-table-row-hover-background);
+  background: var(--ui-table-row-hover-background, var(--ui-color-muted, #f4f4f5));
 }
 
 [part="header-button"]:focus-visible {
-  outline: 2px solid var(--ui-table-focus-color);
+  outline: 2px solid var(--ui-table-focus-color, var(--ui-color-ring, #a1a1aa));
   outline-offset: -2px;
 }
 
 [part="cell"] {
-  padding: var(--ui-table-cell-padding);
-  border-bottom: 1px solid var(--ui-table-border-color);
+  padding: var(--ui-table-cell-padding, 0.5rem 0.75rem);
+  border-bottom: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
+}
+
+[part="cell"][data-align="right"] {
+  text-align: right;
+}
+
+/* ui-button has no size attribute; a button cell shrinks it by overriding
+   the host's --ui-button-* variables, which inherit into its shadow root. */
+[part="cell"] ui-button {
+  --ui-button-padding: var(--ui-table-cell-button-padding, 0.25rem 0.5rem);
+  --ui-button-font-size: var(--ui-table-cell-button-font-size, 0.875rem);
 }
 
 [part="row"]:hover [part="cell"] {
-  background: var(--ui-table-row-hover-background);
+  background: var(--ui-table-row-hover-background, var(--ui-color-muted, #f4f4f5));
 }
 
 [part="message"] {
-  padding: var(--ui-table-cell-padding);
-  color: var(--ui-table-message-color);
+  padding: var(--ui-table-cell-padding, 0.5rem 0.75rem);
+  color: var(--ui-table-message-color, var(--ui-color-muted-foreground, #71717a));
   text-align: center;
 }
 
@@ -86,34 +90,34 @@ const tableStyles = `
 [part="previous"],
 [part="next"] {
   padding: 0.25rem 0.75rem;
-  border: 1px solid var(--ui-table-border-color);
-  border-radius: var(--ui-table-border-radius);
-  background: var(--ui-table-background);
-  color: var(--ui-table-color);
-  font-family: var(--ui-table-font-family);
+  border: 1px solid var(--ui-table-border-color, var(--ui-color-border, #e4e4e7));
+  border-radius: var(--ui-table-border-radius, var(--ui-radius, 0.375rem));
+  background: var(--ui-table-background, var(--ui-color-background, #ffffff));
+  color: var(--ui-table-color, var(--ui-color-foreground, #09090b));
+  font-family: var(--ui-table-font-family, var(--ui-font-family, inherit));
   font-size: 0.875rem;
   cursor: pointer;
 }
 
 [part="previous"]:disabled,
 [part="next"]:disabled {
-  opacity: var(--ui-table-disabled-opacity);
+  opacity: var(--ui-table-disabled-opacity, 0.5);
   cursor: not-allowed;
 }
 
 [part="previous"]:focus-visible,
 [part="next"]:focus-visible {
-  outline: 2px solid var(--ui-table-focus-color);
+  outline: 2px solid var(--ui-table-focus-color, var(--ui-color-ring, #a1a1aa));
   outline-offset: 1px;
 }
 
 [part="error"] {
   margin-top: 0.25rem;
   padding: 0.25rem 0.5rem;
-  border-radius: var(--ui-table-border-radius);
-  background: var(--ui-table-error-background);
+  border-radius: var(--ui-table-border-radius, var(--ui-radius, 0.375rem));
+  background: var(--ui-table-error-background, var(--ui-color-danger-muted, #fef2f2));
   font-size: 0.75rem;
-  color: var(--ui-table-error-color);
+  color: var(--ui-table-error-color, var(--ui-color-danger, #dc2626));
 }
 
 [part="error"][hidden] {
@@ -121,20 +125,11 @@ const tableStyles = `
 }
 `;
 
-type TableColumn = {
-  field: string;
-  label: string;
-};
-
-type RowRecord = {
-  readonly [field: string]: string | number | boolean | null;
-};
-
 type DataSourceStatus = "idle" | "loading" | "empty" | "error";
 
 const DEFAULT_PAGE_SIZE = 10;
 
-function isRecord(value: unknown): value is RowRecord {
+function isRecord(value: unknown): value is TableRowRecord {
   return (
     typeof value === "object" && value !== null && !Array.isArray(value)
   );
@@ -151,16 +146,10 @@ function parseColumnsJSON(value: string | null): TableColumn[] | null {
     }
     const columns: TableColumn[] = [];
     for (const item of parsed) {
-      if (!isRecord(item) || typeof item.field !== "string" || item.field === "") {
-        continue;
+      const column = normalizeTableColumn(item);
+      if (column !== null) {
+        columns.push(column);
       }
-      columns.push({
-        field: item.field,
-        label:
-          typeof item.label === "string" && item.label !== ""
-            ? item.label
-            : item.field,
-      });
     }
     return columns;
   } catch {
@@ -168,7 +157,7 @@ function parseColumnsJSON(value: string | null): TableColumn[] | null {
   }
 }
 
-function parseRowsJSON(value: string | null): RowRecord[] | null {
+function parseRowsJSON(value: string | null): TableRowRecord[] | null {
   if (value === null || value.trim() === "") {
     return null;
   }
@@ -194,18 +183,11 @@ function parsePageSize(value: string | null): number {
   return parsed;
 }
 
-function deriveColumns(rows: readonly RowRecord[]): TableColumn[] {
+function deriveColumns(rows: readonly TableRowRecord[]): TableColumn[] {
   if (rows.length === 0) {
     return [];
   }
   return Object.keys(rows[0]).map((field) => ({ field, label: field }));
-}
-
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  return String(value);
 }
 
 function getStatus(el: UITable): DataSourceStatus {
@@ -224,7 +206,12 @@ function getStatus(el: UITable): DataSourceStatus {
  * or sort orders by firing events that the host page or binding layer handles.
  *
  * Supported attributes:
- * - columns:          JSON array of {field, label}; when absent, columns are
+ * - columns:          JSON array of {field, label} objects, each with an
+ *                     optional type ("text" | "number" | "currency" |
+ *                     "percent" | "date" | "badge" | "link" | "button",
+ *                     default "text") and an optional options object
+ *                     (currency, tones, href, target, label, action) whose
+ *                     meaning depends on the type; when absent, columns are
  *                     derived from the keys of the first row
  * - page-size:        rows per page for the pagination buttons (default 10)
  * - sort:             current sort order, e.g. "name" or "-name"
@@ -500,7 +487,7 @@ export class UITable extends HTMLElement {
   }
 
   private renderTbodyRows(
-    rows: readonly RowRecord[],
+    rows: readonly TableRowRecord[],
     columns: readonly TableColumn[],
   ): void {
     if (rows.length === 0 || columns.length === 0) {
@@ -515,7 +502,15 @@ export class UITable extends HTMLElement {
       for (const column of columns) {
         const td = document.createElement("td");
         td.setAttribute("part", "cell");
-        td.textContent = cellText(row[column.field]);
+        if (isNumericColumn(column)) {
+          td.setAttribute("data-align", "right");
+        }
+        const content = renderCellContent(document, column, row);
+        if (typeof content === "string") {
+          td.textContent = content;
+        } else {
+          td.appendChild(content);
+        }
         tr.appendChild(td);
       }
       children.push(tr);

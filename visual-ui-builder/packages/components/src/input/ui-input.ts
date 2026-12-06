@@ -1,58 +1,52 @@
+// Every --ui-input-* variable keeps priority; each one falls back to a
+// neutral theme token (--ui-color-*, --ui-radius, --ui-font-*) and then to a
+// literal default, so the input looks neutral with or without the theme.
 const inputStyles = `
 :host {
   display: block;
-  --ui-input-font-size: 1rem;
-  --ui-input-font-family: inherit;
-  --ui-input-padding: 0.375rem 0.75rem;
-  --ui-input-border-color: #d1d5db;
-  --ui-input-border-radius: 0.375rem;
-  --ui-input-background: #ffffff;
-  --ui-input-color: #111827;
-  --ui-input-label-color: #374151;
-  --ui-input-label-font-size: 0.875rem;
-  --ui-input-label-font-weight: 500;
-  --ui-input-disabled-opacity: 0.5;
-  --ui-input-focus-color: #2563eb;
-  --ui-input-placeholder-color: #9ca3af;
 }
 
 [part="label"] {
   display: block;
   margin-bottom: 0.25rem;
-  font-family: var(--ui-input-font-family);
-  font-size: var(--ui-input-label-font-size);
-  font-weight: var(--ui-input-label-font-weight);
-  color: var(--ui-input-label-color);
+  font-family: var(--ui-input-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-input-label-font-size, 0.875rem);
+  font-weight: var(--ui-input-label-font-weight, 500);
+  color: var(--ui-input-label-color, var(--ui-color-foreground, #09090b));
 }
 
 [part="input"] {
   box-sizing: border-box;
   display: block;
   width: 100%;
-  padding: var(--ui-input-padding);
-  border: 1px solid var(--ui-input-border-color);
-  border-radius: var(--ui-input-border-radius);
-  background: var(--ui-input-background);
-  color: var(--ui-input-color);
-  font-family: var(--ui-input-font-family);
-  font-size: var(--ui-input-font-size);
+  padding: var(--ui-input-padding, 0.375rem 0.75rem);
+  border: 1px solid var(--ui-input-border-color, var(--ui-color-input, #e4e4e7));
+  border-radius: var(--ui-input-border-radius, var(--ui-radius, 0.375rem));
+  background: var(--ui-input-background, var(--ui-color-background, #ffffff));
+  color: var(--ui-input-color, var(--ui-color-foreground, #09090b));
+  font-family: var(--ui-input-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-input-font-size, var(--ui-font-size, 1rem));
   line-height: 1.5;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 [part="input"]:disabled {
-  opacity: var(--ui-input-disabled-opacity);
+  opacity: var(--ui-input-disabled-opacity, 0.5);
   cursor: not-allowed;
 }
 
 [part="input"]:focus-visible {
-  outline: 2px solid var(--ui-input-focus-color);
+  outline: 2px solid var(--ui-input-focus-color, var(--ui-color-ring, #a1a1aa));
   outline-offset: 1px;
-  border-color: var(--ui-input-focus-color);
+  border-color: var(--ui-input-focus-color, var(--ui-color-ring, #a1a1aa));
+}
+
+[part="input"][aria-invalid="true"] {
+  border-color: var(--ui-input-error-color, var(--ui-color-danger, #dc2626));
 }
 
 [part="input"]::placeholder {
-  color: var(--ui-input-placeholder-color);
+  color: var(--ui-input-placeholder-color, var(--ui-color-muted-foreground, #71717a));
 }
 `;
 

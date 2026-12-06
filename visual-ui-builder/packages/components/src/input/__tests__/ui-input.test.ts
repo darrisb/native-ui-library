@@ -601,6 +601,95 @@ test("Idle state clears suggestion status attributes", () => {
   assertEqual(input.getAttribute("aria-busy"), null);
 });
 
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
+}
+
+test("Input shadow styles fall back to theme tokens", () => {
+  const element = createInputElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-background, var(--ui-color-background, #ffffff))"
+    ),
+    "Expected the background to fall back to --ui-color-background."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-border-color, var(--ui-color-input, #e4e4e7))"
+    ),
+    "Expected the border to fall back to --ui-color-input."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-border-radius, var(--ui-radius, 0.375rem))"
+    ),
+    "Expected the radius to fall back to --ui-radius."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the text color to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected the focus ring to fall back to --ui-color-ring."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-placeholder-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the placeholder to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes("var(--ui-input-label-font-weight, 500)"),
+    "Expected the label weight to default to 500."
+  );
+  assertTrue(
+    styles.includes("var(--ui-input-label-color, var(--ui-color-foreground, #09090b))"),
+    "Expected the label color to fall back to --ui-color-foreground."
+  );
+});
+
+test("Input error styling uses the danger token", () => {
+  const element = createInputElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes('[part="input"][aria-invalid="true"]'),
+    "Expected an aria-invalid rule for the error state."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-input-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error border to fall back to --ui-color-danger."
+  );
+});
+
+test("Input shadow styles no longer reference the old blue palette", () => {
+  const element = createInputElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    !styles.includes("#2563eb"),
+    "Expected the old blue #2563eb to be gone from input styles."
+  );
+  assertTrue(
+    !styles.includes("#d1d5db") && !styles.includes("#111827"),
+    "Expected the old gray palette to be gone from input styles."
+  );
+});
+
 test("registerUIInput defines the ui-input custom element", () => {
   registerUIInput();
   assertTrue(

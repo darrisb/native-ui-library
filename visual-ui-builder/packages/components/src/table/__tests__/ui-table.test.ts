@@ -664,6 +664,267 @@ test("Invalid columns JSON falls back to derived columns without throwing", () =
   assertEqual(getBodyRows(element).length, 1, "Expected 1 body row.");
 });
 
+test("Typed columns render rich cells in the body", () => {
+  // The badge stub must exist before the table renders, so the badge cell
+  // renders an element instead of falling back to text.
+  customElements.define("ui-badge", class {} as unknown as CustomElementConstructor);
+
+  const element = createTableElement();
+  element.setAttribute(
+    "columns",
+    JSON.stringify([
+      { field: "name", label: "Name" },
+      {
+        field: "status",
+        label: "Status",
+        type: "badge",
+        options: { tones: { Active: "success" } },
+      },
+      { field: "amount", label: "Amount", type: "currency" },
+      {
+        field: "url",
+        label: "Url",
+        type: "link",
+        options: { href: "https://x.test/{url}", target: "_blank" },
+      },
+      {
+        field: "edit",
+        label: "Edit",
+        type: "button",
+        options: { label: "Edit", action: "edit-row" },
+      },
+    ])
+  );
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([
+      { name: "Alice", status: "Active", amount: 1234.5, url: "profile", edit: "x" },
+    ])
+  );
+
+  const cells = getRowCells(getBodyRows(element)[0]);
+  assertEqual(cells.length, 5, "Expected one cell per column.");
+
+  assertEqual(cells[0].textContent, "Alice", "Expected plain text in the first cell.");
+  assertEqual(
+    cells[0].getAttribute("data-align"),
+    null,
+    "Expected no alignment on a text cell."
+  );
+
+  const badge = cells[1].children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "ui-badge"
+  );
+  assertTrue(badge !== undefined, "Expected a ui-badge element in the status cell.");
+  assertEqual(badge!.getAttribute("label"), "Active");
+  assertEqual(badge!.getAttribute("tone"), "success");
+
+  assertEqual(cells[2].textContent, "$1,234.50", "Expected the formatted currency value.");
+  assertEqual(
+    cells[2].getAttribute("data-align"),
+    "right",
+    "Expected right alignment on a currency cell."
+  );
+
+  const link = cells[3].children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "a"
+  );
+  assertTrue(link !== undefined, "Expected an anchor element in the url cell.");
+  assertEqual(link!.getAttribute("href"), "https://x.test/profile");
+  assertEqual(link!.getAttribute("target"), "_blank");
+  assertEqual(link!.getAttribute("rel"), "noopener noreferrer");
+  assertEqual(link!.textContent, "profile");
+
+  const button = cells[4].children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "ui-button"
+  );
+  assertTrue(button !== undefined, "Expected a ui-button element in the edit cell.");
+  assertEqual(button!.getAttribute("label"), "Edit");
+  assertEqual(button!.getAttribute("variant"), "secondary");
+});
+
+test("Button cell click dispatches cell-action to the host without bubbling the click", () => {
+  const element = createTableElement();
+  element.setAttribute(
+    "columns",
+    JSON.stringify([
+      { field: "name", label: "Name" },
+      { field: "edit", label: "Edit", type: "button", options: { action: "edit-row" } },
+    ])
+  );
+  element.setAttribute("data-bound-rows", JSON.stringify([{ name: "Alice", edit: "x" }]));
+
+  const cellActions: MockEvent[] = [];
+  const clicks: MockEvent[] = [];
+  const host = element as unknown as MockElement;
+  host.addEventListener("cell-action", (event: MockEvent) => cellActions.push(event));
+  host.addEventListener("click", (event: MockEvent) => clicks.push(event));
+
+  const cells = getRowCells(getBodyRows(element)[0]);
+  const button = cells[1].children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "ui-button"
+  );
+  assertTrue(button !== undefined, "Expected a ui-button element in the edit cell.");
+
+  button!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+
+  assertEqual(cellActions.length, 1, "Expected cell-action to bubble up to the host.");
+  assertEqual(clicks.length, 0, "Expected the click to stop at the cell.");
+
+  const actionEvent = cellActions[0];
+  assertEqual(actionEvent.type, "cell-action");
+  assertEqual(actionEvent.bubbles, true);
+  assertEqual(actionEvent.composed, true);
+  assertEqual(actionEvent.detail.action, "edit-row");
+  assertEqual(actionEvent.detail.field, "edit");
+  const row = actionEvent.detail.row as Record<string, unknown>;
+  assertEqual(row.name, "Alice", "Expected the event detail to carry the row record.");
+});
+
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
+}
+
+test("Table host scrolls horizontally for wide tables", () => {
+  const element = createTableElement();
+  const styles = getShadowStyles(element);
+  const hostBlock = styles.match(/:host\s*\{([^}]*)\}/);
+  assertTrue(hostBlock !== null, "Expected a :host rule in the shadow styles.");
+  assertTrue(
+    hostBlock![1].includes("overflow-x: auto"),
+    "Expected the :host rule to set overflow-x: auto so wide tables scroll."
+  );
+  assertTrue(
+    hostBlock![1].includes("display: block"),
+    "Expected the :host rule to keep display: block."
+  );
+});
+
+test("Button cells render as small ui-buttons via cell-button tokens", () => {
+  const element = createTableElement();
+  const styles = getShadowStyles(element);
+  const block = styles.match(/\[part="cell"\] ui-button\s*\{([^}]*)\}/);
+  assertTrue(
+    block !== null,
+    'Expected a [part="cell"] ui-button rule so button cells render small.'
+  );
+  assertTrue(
+    block![1].includes("--ui-button-padding") &&
+      block![1].includes("var(--ui-table-cell-button-padding"),
+    "Expected the cell button to override --ui-button-padding via a token."
+  );
+  assertTrue(
+    block![1].includes("--ui-button-font-size") &&
+      block![1].includes("var(--ui-table-cell-button-font-size"),
+    "Expected the cell button to override --ui-button-font-size via a token."
+  );
+});
+
+test("Table shadow styles fall back to theme tokens", () => {
+  const element = createTableElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-border-color, var(--ui-color-border, #e4e4e7))"
+    ),
+    "Expected borders to fall back to --ui-color-border."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-background, var(--ui-color-background, #ffffff))"
+    ),
+    "Expected the background to fall back to --ui-color-background."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the cell text to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-header-background, transparent)"
+    ),
+    "Expected the header background to default to transparent."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-header-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the header text to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes("var(--ui-table-header-font-weight, 500)"),
+    "Expected the header weight to default to 500."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-row-hover-background, var(--ui-color-muted, #f4f4f5))"
+    ),
+    "Expected the row hover to fall back to --ui-color-muted."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected the focus ring to fall back to --ui-color-ring."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-message-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the message text to fall back to --ui-color-muted-foreground."
+  );
+});
+
+test("Table pager and error styles use theme tokens", () => {
+  const element = createTableElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-border-radius, var(--ui-radius, 0.375rem))"
+    ),
+    "Expected the pager radius to fall back to --ui-radius."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-error-background, var(--ui-color-danger-muted, #fef2f2))"
+    ),
+    "Expected the error background to fall back to --ui-color-danger-muted."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error text to fall back to --ui-color-danger."
+  );
+});
+
+test("Table shadow styles no longer reference the old blue palette", () => {
+  const element = createTableElement();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    !styles.includes("#2563eb"),
+    "Expected the old blue #2563eb to be gone from table styles."
+  );
+  assertTrue(
+    !styles.includes("#d1d5db") && !styles.includes("#f9fafb"),
+    "Expected the old gray palette to be gone from table styles."
+  );
+});
+
 test("registerUITable defines the ui-table custom element", () => {
   registerUITable();
   assertTrue(

@@ -1,22 +1,9 @@
+// Every --ui-button-* variable keeps priority; each one falls back to a
+// neutral theme token (--ui-color-*, --ui-radius, --ui-font-*) and then to a
+// literal default, so the button looks neutral with or without the theme.
 const buttonStyles = `
 :host {
   display: inline-block;
-  --ui-button-radius: 0.375rem;
-  --ui-button-padding: 0.5rem 1rem;
-  --ui-button-font-size: 1rem;
-  --ui-button-font-weight: 500;
-  --ui-button-line-height: 1.5;
-  --ui-button-primary-background: #2563eb;
-  --ui-button-primary-color: #ffffff;
-  --ui-button-primary-border: transparent;
-  --ui-button-secondary-background: #ffffff;
-  --ui-button-secondary-color: #111827;
-  --ui-button-secondary-border: #d1d5db;
-  --ui-button-ghost-background: transparent;
-  --ui-button-ghost-color: #2563eb;
-  --ui-button-ghost-border: transparent;
-  --ui-button-disabled-opacity: 0.5;
-  --ui-button-focus-color: #2563eb;
 }
 
 [part="button"] {
@@ -26,43 +13,51 @@ const buttonStyles = `
   justify-content: center;
   width: 100%;
   min-height: 2.25rem;
-  padding: var(--ui-button-padding);
+  padding: var(--ui-button-padding, 0.5rem 1rem);
   border: 1px solid transparent;
-  border-radius: var(--ui-button-radius);
-  font-family: inherit;
-  font-size: var(--ui-button-font-size);
-  font-weight: var(--ui-button-font-weight);
-  line-height: var(--ui-button-line-height);
+  border-radius: var(--ui-button-radius, var(--ui-radius, 0.375rem));
+  font-family: var(--ui-button-font-family, var(--ui-font-family, inherit));
+  font-size: var(--ui-button-font-size, var(--ui-font-size, 1rem));
+  font-weight: var(--ui-button-font-weight, 500);
+  line-height: var(--ui-button-line-height, 1.5);
   text-align: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 [part="button"][data-variant="primary"] {
-  background: var(--ui-button-primary-background);
-  color: var(--ui-button-primary-color);
-  border-color: var(--ui-button-primary-border);
+  background: var(--ui-button-primary-background, var(--ui-color-primary, #18181b));
+  color: var(--ui-button-primary-color, var(--ui-color-primary-foreground, #fafafa));
+  border-color: var(--ui-button-primary-border, transparent);
 }
 
 [part="button"][data-variant="secondary"] {
-  background: var(--ui-button-secondary-background);
-  color: var(--ui-button-secondary-color);
-  border-color: var(--ui-button-secondary-border);
+  background: var(--ui-button-secondary-background, var(--ui-color-background, #ffffff));
+  color: var(--ui-button-secondary-color, var(--ui-color-foreground, #09090b));
+  border-color: var(--ui-button-secondary-border, var(--ui-color-input, #e4e4e7));
 }
 
 [part="button"][data-variant="ghost"] {
-  background: var(--ui-button-ghost-background);
-  color: var(--ui-button-ghost-color);
-  border-color: var(--ui-button-ghost-border);
+  background: var(--ui-button-ghost-background, transparent);
+  color: var(--ui-button-ghost-color, var(--ui-color-foreground, #09090b));
+  border-color: var(--ui-button-ghost-border, transparent);
+}
+
+[part="button"][data-variant="ghost"]:hover:not(:disabled) {
+  background: var(--ui-button-ghost-hover-background, var(--ui-color-muted, #f4f4f5));
+}
+
+[part="button"]:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 [part="button"]:disabled {
-  opacity: var(--ui-button-disabled-opacity);
+  opacity: var(--ui-button-disabled-opacity, 0.5);
   cursor: not-allowed;
 }
 
 [part="button"]:focus-visible {
-  outline: 2px solid var(--ui-button-focus-color);
+  outline: 2px solid var(--ui-button-focus-color, var(--ui-color-ring, #a1a1aa));
   outline-offset: 2px;
 }
 `;

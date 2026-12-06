@@ -91,10 +91,67 @@ class MockStyle {
   }
 }
 
+class MockEvent {
+  readonly type: string;
+  readonly bubbles: boolean;
+  readonly composed: boolean;
+  readonly detail: Record<string, unknown>;
+  readonly key: string;
+  defaultPrevented = false;
+  propagationStopped = false;
+
+  constructor(
+    type: string,
+    options: {
+      bubbles?: boolean;
+      composed?: boolean;
+      detail?: Record<string, unknown>;
+      key?: string;
+    } = {}
+  ) {
+    this.type = type;
+    this.bubbles = options.bubbles ?? false;
+    this.composed = options.composed ?? false;
+    this.detail = options.detail ?? {};
+    this.key = options.key ?? "";
+  }
+
+  preventDefault(): void {
+    this.defaultPrevented = true;
+  }
+
+  stopPropagation(): void {
+    this.propagationStopped = true;
+  }
+}
+
 class MockNode {
   children: MockNode[] = [];
   private text: string = "";
+  private listeners = new Map<string, Array<(event: MockEvent) => void>>();
   parentNode: MockNode | null = null;
+
+  addEventListener(type: string, listener: (event: MockEvent) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  dispatchEvent(event: MockEvent): boolean {
+    const list = this.listeners.get(event.type) ?? [];
+    for (const listener of list) {
+      if (event.propagationStopped) {
+        break;
+      }
+      listener(event);
+    }
+
+    if (event.bubbles && !event.propagationStopped && this.parentNode) {
+      this.parentNode.dispatchEvent(event);
+    }
+
+    return !event.defaultPrevented;
+  }
 
   appendChild(child: MockNode): MockNode {
     child.parentNode = this;
@@ -165,6 +222,7 @@ class MockHTMLElement extends MockElement {}
 function installMockDom(): void {
   const globals = globalThis as Record<string, unknown>;
   globals.HTMLElement = MockHTMLElement;
+  globals.CustomEvent = MockEvent;
 
   globals.document = {
     createElement: (tagName: string): MockElement => new MockElement(tagName),
@@ -223,6 +281,18 @@ function findSvg(element: HTMLElement): MockElement | undefined {
     (child): child is MockElement =>
       child instanceof MockElement && child.nodeName === "svg"
   );
+}
+
+function getShadowStyles(element: HTMLElement): string {
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  if (!shadow) {
+    return "";
+  }
+  const styleElement = shadow.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  return styleElement?.textContent ?? "";
 }
 
 function findRects(svg: MockElement): MockElement[] {
@@ -614,7 +684,72 @@ test("Bars use the color attribute", () => {
   const svg = findSvg(element);
   assertTrue(svg !== undefined, "Expected an svg element.");
   const rects = findRects(svg!);
-  assertEqual(rects[0].getAttribute("fill"), "#16a34a");
+  // The explicit color overrides the .bar rule through an inline style,
+  // because SVG presentation attributes cannot hold var() chains.
+  assertEqual(rects[0].getAttribute("class"), "bar");
+  assertEqual(rects[0].getAttribute("style"), "fill: #16a34a");
+});
+
+test("Bars fall back to the chart-1 token without a color attribute", () => {
+  const element = createBarChart();
+  element.setAttribute("x-field", "label");
+  element.setAttribute("y-field", "m");
+  element.setAttribute("data-bound-rows", '[{"label":"A","m":10}]');
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  const rects = findRects(svg!);
+  assertEqual(rects[0].getAttribute("class"), "bar");
+  assertEqual(
+    rects[0].getAttribute("style"),
+    null,
+    "Expected no inline fill without a color attribute."
+  );
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes("fill: var(--ui-chart-1, #18181b)"),
+    "Expected the .bar rule to fall back to --ui-chart-1."
+  );
+});
+
+test("Chart shadow styles fall back to theme tokens", () => {
+  const element = createBarChart();
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-title-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the title to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-grid-color, var(--ui-color-border, #e4e4e7))"
+    ),
+    "Expected the grid lines to fall back to --ui-color-border."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-baseline-color, var(--ui-color-border, #e4e4e7))"
+    ),
+    "Expected the baseline to fall back to --ui-color-border."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-label-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the tick labels to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-status-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the status text to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error to fall back to --ui-color-danger."
+  );
 });
 
 test("Changing attributes re-renders the chart", () => {
@@ -631,6 +766,165 @@ test("Changing attributes re-renders the chart", () => {
     '[{"label":"A","m":10},{"label":"B","m":20}]'
   );
   assertEqual(findRects(svg!).length, 2, "Expected re-render with two rects.");
+});
+
+// Dates in the ISO YYYY-MM-DD form formatCategory turns into "Mar 2026" while
+// the raw string stays available to point-click listeners for drill-downs.
+const INTERACTIVE_ROWS =
+  '[{"month":"2026-03-01","amount":1234.5},{"month":"2026-04-01","amount":2000}]';
+
+function createInteractiveBarChart(): HTMLElement {
+  const element = createBarChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-field", "amount");
+  element.setAttribute("format", "currency");
+  element.setAttribute("interactive", "");
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  return element;
+}
+
+/** Attaches a point-click listener to the host and collects the events. */
+function collectPointClicks(element: HTMLElement): MockEvent[] {
+  const events: MockEvent[] = [];
+  (element as unknown as MockNode).addEventListener("point-click", (event) => {
+    events.push(event);
+  });
+  return events;
+}
+
+function interactiveBarRects(element: HTMLElement): MockElement[] {
+  const svg = findSvg(element);
+  assertTrue(svg !== undefined, "Expected an svg element.");
+  return findRects(svg!);
+}
+
+test("Interactive bars are focusable buttons with an aria-label", () => {
+  const element = createInteractiveBarChart();
+  const rects = interactiveBarRects(element);
+  assertEqual(rects.length, 2, "Test setup: expected two rects.");
+
+  for (const rect of rects) {
+    assertEqual(rect.getAttribute("tabindex"), "0", "Expected tabindex 0.");
+    assertEqual(rect.getAttribute("role"), "button", "Expected role button.");
+    // The accessible name mirrors the tooltip text.
+    assertEqual(
+      rect.getAttribute("aria-label"),
+      tooltipOf(rect),
+      "Expected the aria-label to equal the tooltip text."
+    );
+  }
+
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes('svg [role="button"]'),
+    "Expected cursor/hover/focus styles for interactive shapes."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-bar-chart-focus-color, var(--ui-color-ring, #a1a1aa))"
+    ),
+    "Expected the focus ring to fall back to the theme tokens."
+  );
+});
+
+test("Clicking an interactive bar dispatches point-click with the raw category", () => {
+  const element = createInteractiveBarChart();
+  const events = collectPointClicks(element);
+  const rects = interactiveBarRects(element);
+
+  rects[0].dispatchEvent(new MockEvent("click"));
+  assertEqual(events.length, 1, "Expected one point-click event.");
+  const detail = events[0].detail;
+  assertEqual(detail.category, "2026-03-01", "Expected the raw x value.");
+  assertEqual(detail.label, "Mar 2026", "Expected the formatted category.");
+  assertEqual(detail.field, "amount", "Expected the y field name.");
+  assertEqual(detail.value, 1234.5, "Expected the numeric value.");
+  assertEqual(detail.index, 0, "Expected the row index.");
+  assertTrue(events[0].bubbles, "Expected the event to bubble.");
+  assertTrue(events[0].composed, "Expected the event to be composed.");
+
+  rects[1].dispatchEvent(new MockEvent("click"));
+  assertEqual(events.length, 2, "Expected the second click to dispatch.");
+  assertEqual(events[1].detail.category, "2026-04-01");
+  assertEqual(events[1].detail.index, 1, "Expected the second row index.");
+});
+
+test("Enter and Space activate an interactive bar, other keys do not", () => {
+  const element = createInteractiveBarChart();
+  const events = collectPointClicks(element);
+  const rects = interactiveBarRects(element);
+
+  const enter = new MockEvent("keydown", { key: "Enter" });
+  rects[0].dispatchEvent(enter);
+  assertEqual(events.length, 1, "Expected Enter to dispatch point-click.");
+  assertEqual(events[0].detail.value, 1234.5, "Expected the first bar value.");
+  assertTrue(enter.defaultPrevented, "Expected Enter to be prevented.");
+
+  const space = new MockEvent("keydown", { key: " " });
+  rects[0].dispatchEvent(space);
+  assertEqual(events.length, 2, "Expected Space to dispatch point-click.");
+  assertTrue(space.defaultPrevented, "Expected Space to be prevented.");
+
+  const other = new MockEvent("keydown", { key: "a" });
+  rects[0].dispatchEvent(other);
+  assertEqual(events.length, 2, "Expected other keys to dispatch nothing.");
+  assertTrue(
+    !other.defaultPrevented,
+    "Expected other keys not to be prevented."
+  );
+});
+
+test("Without interactive bars have no button semantics or events", () => {
+  const element = createBarChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-field", "amount");
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  const events = collectPointClicks(element);
+  const rects = interactiveBarRects(element);
+  assertEqual(rects.length, 2, "Test setup: expected two rects.");
+
+  assertTrue(
+    rects[0].getAttribute("tabindex") === null,
+    "Expected no tabindex without interactive."
+  );
+  assertTrue(
+    rects[0].getAttribute("role") === null,
+    "Expected no role without interactive."
+  );
+
+  rects[0].dispatchEvent(new MockEvent("click"));
+  rects[0].dispatchEvent(new MockEvent("keydown", { key: "Enter" }));
+  assertEqual(events.length, 0, "Expected no events without interactive.");
+});
+
+test("Re-rendering an interactive chart replaces bars without duplicating listeners", () => {
+  const element = createBarChart();
+  element.setAttribute("x-field", "month");
+  element.setAttribute("y-field", "amount");
+  element.setAttribute("interactive", "");
+  element.setAttribute(
+    "data-bound-rows",
+    '[{"month":"2026-03-01","amount":1}]'
+  );
+  assertEqual(
+    interactiveBarRects(element).length,
+    1,
+    "Test setup: expected one bar."
+  );
+  const events = collectPointClicks(element);
+
+  element.setAttribute("data-bound-rows", INTERACTIVE_ROWS);
+  const rects = interactiveBarRects(element);
+  assertEqual(rects.length, 2, "Expected re-render with two rects.");
+
+  // The re-rendered shape carries exactly one listener: replaceChildren drops
+  // the old shapes together with theirs.
+  rects[0].dispatchEvent(new MockEvent("click"));
+  assertEqual(
+    events.length,
+    1,
+    "Expected exactly one event from a re-rendered rect."
+  );
 });
 
 test("registerUIBarChart defines the ui-bar-chart custom element", () => {

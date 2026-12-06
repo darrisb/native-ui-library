@@ -3,8 +3,10 @@ export {
   NativeComponentRegistry,
 } from "./native-component-registry.js";
 export {
+  registerBadge,
   registerButton,
   registerCard,
+  registerDialog,
   registerDropdown,
   registerInput,
   registerKpi,
@@ -13,4 +15,5 @@ export {
   registerText,
   registerBarChart,
   registerLineChart,
+  registerToaster,
 } from "./register-native-components.js";

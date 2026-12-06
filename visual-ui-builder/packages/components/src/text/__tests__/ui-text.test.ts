@@ -52,6 +52,10 @@ class MockStyle {
   getPropertyValue(name: string): string {
     return this.properties.get(name) ?? "";
   }
+
+  removeProperty(name: string): void {
+    this.properties.delete(name);
+  }
 }
 
 class MockNode {
@@ -114,6 +118,10 @@ class MockElement extends MockNode {
 
   getAttribute(name: string): string | null {
     return this.attributes.get(name.toLowerCase()) ?? null;
+  }
+
+  removeAttribute(name: string): void {
+    this.attributes.delete(name.toLowerCase());
   }
 
   attachShadow(_init: { mode: string }): MockShadowRoot {
@@ -223,10 +231,28 @@ test("Invalid align value falls back to left", () => {
   assertEqual(hostStyle.getPropertyValue("--ui-text-align"), "left");
 });
 
-test("Default color is applied when no color attribute is set", () => {
+test("No color attribute leaves --ui-text-color unset so the theme token applies", () => {
   const element = createTextElement();
   const hostStyle = (element as unknown as MockElement).style;
-  assertEqual(hostStyle.getPropertyValue("--ui-text-color"), "#000000");
+  assertEqual(
+    hostStyle.getPropertyValue("--ui-text-color"),
+    "",
+    "Expected no inline --ui-text-color when the color attribute is absent."
+  );
+  const styles = getShadowStyles(element);
+  assertTrue(
+    styles.includes("color: var(--ui-text-color, var(--ui-color-foreground, #09090b))"),
+    "Expected text part color to fall back to --ui-color-foreground, then a literal."
+  );
+});
+
+test("Removing the color attribute clears the inline --ui-text-color", () => {
+  const element = createTextElement();
+  element.setAttribute("color", "#ff0000");
+  (element as unknown as MockElement).removeAttribute("color");
+  (element as unknown as CustomElementLike).connectedCallback?.();
+  const hostStyle = (element as unknown as MockElement).style;
+  assertEqual(hostStyle.getPropertyValue("--ui-text-color"), "");
 });
 
 test("Default alignment is applied when no align attribute is set", () => {

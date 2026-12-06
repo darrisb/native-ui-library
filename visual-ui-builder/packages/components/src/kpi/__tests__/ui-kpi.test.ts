@@ -329,6 +329,34 @@ test("Host CSS makes the component a block-level tile", () => {
   );
 });
 
+test("KPI shadow styles fall back to theme tokens", () => {
+  const element = createKpiElement();
+  const shadow = (element as unknown as MockElement).shadowRoot;
+  const styleElement = shadow!.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.nodeName === "style"
+  );
+  const styles = styleElement?.textContent ?? "";
+  assertTrue(
+    styles.includes(
+      "var(--ui-kpi-label-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the label to fall back to --ui-color-muted-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-kpi-value-color, var(--ui-color-foreground, #09090b))"
+    ),
+    "Expected the value to fall back to --ui-color-foreground."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-kpi-error-color, var(--ui-color-danger, #dc2626))"
+    ),
+    "Expected the error to fall back to --ui-color-danger."
+  );
+});
+
 test("registerUIKpi defines the ui-kpi custom element", () => {
   registerUIKpi();
   assertTrue(

@@ -8,18 +8,15 @@ import {
   SVG_NAMESPACE,
 } from "../chart/axis.js";
 import { applyChartStatus } from "../chart/state.js";
+import {
+  makeChartPointInteractive,
+  rawCategory,
+} from "../chart/interactive.js";
 import { formatValue, parseRows, toNumber } from "../chart/chart-data.js";
 
 const lineChartStyles = `
 :host {
   display: block;
-  --ui-line-chart-title-color: #111827;
-  --ui-line-chart-grid-color: #e5e7eb;
-  --ui-line-chart-baseline-color: #6b7280;
-  --ui-line-chart-label-color: #6b7280;
-  --ui-line-chart-legend-color: #374151;
-  --ui-line-chart-status-color: #6b7280;
-  --ui-line-chart-error-color: #dc2626;
 }
 
 [part="title"] {
@@ -27,7 +24,7 @@ const lineChartStyles = `
   margin-bottom: 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--ui-line-chart-title-color);
+  color: var(--ui-line-chart-title-color, var(--ui-color-foreground, #09090b));
   line-height: 1.5;
 }
 
@@ -38,18 +35,18 @@ svg {
 }
 
 .grid-line {
-  stroke: var(--ui-line-chart-grid-color);
+  stroke: var(--ui-line-chart-grid-color, var(--ui-color-border, #e4e4e7));
   stroke-width: 1;
 }
 
 .baseline {
-  stroke: var(--ui-line-chart-baseline-color);
+  stroke: var(--ui-line-chart-baseline-color, var(--ui-color-border, #e4e4e7));
   stroke-width: 1;
 }
 
 .axis-label,
 .category-label {
-  fill: var(--ui-line-chart-label-color);
+  fill: var(--ui-line-chart-label-color, var(--ui-color-muted-foreground, #71717a));
   font-size: 11px;
 }
 
@@ -66,7 +63,7 @@ svg {
   gap: 0.75rem;
   margin-top: 0.5rem;
   font-size: 0.75rem;
-  color: var(--ui-line-chart-legend-color);
+  color: var(--ui-line-chart-legend-color, var(--ui-color-muted-foreground, #71717a));
   line-height: 1.5;
 }
 
@@ -87,7 +84,7 @@ svg {
   display: block;
   padding: 2rem 0;
   font-size: 0.875rem;
-  color: var(--ui-line-chart-status-color);
+  color: var(--ui-line-chart-status-color, var(--ui-color-muted-foreground, #71717a));
   line-height: 1.5;
 }
 
@@ -95,7 +92,23 @@ svg {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: var(--ui-line-chart-error-color);
+  color: var(--ui-line-chart-error-color, var(--ui-color-danger, #dc2626));
+}
+
+/* Interactive points are focusable buttons; the attribute selector only ever
+   matches circles when the component opts in via the interactive attribute. */
+svg [role="button"] {
+  cursor: pointer;
+}
+
+svg [role="button"]:hover,
+svg [role="button"]:focus {
+  opacity: 0.8;
+}
+
+svg [role="button"]:focus {
+  outline: 2px solid var(--ui-line-chart-focus-color, var(--ui-color-ring, #a1a1aa));
+  outline-offset: 1px;
 }
 `;
 
@@ -109,13 +122,18 @@ const MARGIN_RIGHT = 16;
 const MARGIN_TOP = 16;
 const MARGIN_BOTTOM = 40;
 
-/** Line colors, assigned to the y fields in order and cycled when exhausted. */
+/**
+ * Line colors, assigned to the y fields in order and cycled when exhausted.
+ * Each entry resolves through its --ui-chart-N theme token, falling back to
+ * the literal color when the token is unset; the chains are applied through
+ * style attributes because SVG presentation attributes cannot hold var().
+ */
 const LINE_COLORS = [
-  "#2563eb",
-  "#16a34a",
-  "#9333ea",
-  "#ea580c",
-  "#0891b2",
+  "var(--ui-chart-1, #2563eb)",
+  "var(--ui-chart-2, #16a34a)",
+  "var(--ui-chart-3, #9333ea)",
+  "var(--ui-chart-4, #ea580c)",
+  "var(--ui-chart-5, #0891b2)",
 ] as const;
 
 /** Tooltip text for a point: "category, field: value"; the category part is
@@ -139,6 +157,9 @@ function tooltipText(
  * - x-field:          row field providing the category label of each point
  * - y-fields:         comma-separated row fields, one line per field
  * - format:           one of number, currency, or percent
+ * - interactive:      boolean; when present every point becomes a focusable
+ *                     button that dispatches a bubbling, composed
+ *                     "point-click" event with the point's data in detail
  * - data-bound-rows:  JSON array written by the binding adapter
  * - data-ds-status:   one of loading, ready, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
@@ -146,8 +167,9 @@ function tooltipText(
  * Points are evenly spaced along x in data order; each y field draws one
  * <path> joining its numeric points, broken wherever its value is missing
  * (toNumber returns null), with a small circle and a "category, field: value"
- * tooltip at every drawn point. Lines take colors from a fixed palette in
- * order, and a legend lists the fields once there are two or more lines. At
+ * tooltip at every drawn point. Lines take colors from the --ui-chart-1 to
+ * --ui-chart-5 theme palette in order (with literal fallbacks), and a legend
+ * lists the fields once there are two or more lines. At
  * most 12 category labels are drawn on the x axis, every nth label when there
  * are more points. Loading, empty and error statuses show a placeholder
  * instead of the svg, like ui-bar-chart. Like every component in this package
@@ -161,6 +183,7 @@ export class UILineChart extends HTMLElement {
       "x-field",
       "y-fields",
       "format",
+      "interactive",
       "data-bound-rows",
       "data-ds-status",
       "data-ds-error",
@@ -266,6 +289,7 @@ export class UILineChart extends HTMLElement {
     const fields = this.yFields();
     const xField = this.getAttribute("x-field");
     const format = parseFormat(this.getAttribute("format"));
+    const interactive = this.getAttribute("interactive") !== null;
 
     this.renderLegend(fields);
 
@@ -345,7 +369,7 @@ export class UILineChart extends HTMLElement {
       // stays drawable but empty.
       const path = document.createElementNS(SVG_NAMESPACE, "path");
       path.setAttribute("d", d);
-      path.setAttribute("stroke", color);
+      path.setAttribute("style", `stroke: ${color}`);
       path.setAttribute("class", "line");
       this.svgElement.appendChild(path);
 
@@ -355,17 +379,30 @@ export class UILineChart extends HTMLElement {
         circle.setAttribute("cx", String(round(point.x)));
         circle.setAttribute("cy", String(round(yOf(point.value))));
         circle.setAttribute("r", "3");
-        circle.setAttribute("fill", color);
+        circle.setAttribute("style", `fill: ${color}`);
 
         const tooltip = document.createElementNS(SVG_NAMESPACE, "title");
         // Tooltips always show the exact, full number even when the axis
         // uses compact tick labels.
-        tooltip.textContent = tooltipText(
+        const tooltipLabel = tooltipText(
           point.category,
           field,
           formatValue(point.value, format, "USD", "exact")
         );
+        tooltip.textContent = tooltipLabel;
         circle.appendChild(tooltip);
+
+        if (interactive) {
+          makeChartPointInteractive(this, circle, {
+            category: rawCategory(rows[point.index], xField),
+            label: point.category,
+            field,
+            value: point.value,
+            index: point.index,
+            ariaLabel: tooltipLabel,
+          });
+        }
+
         this.svgElement.appendChild(circle);
       }
     });
