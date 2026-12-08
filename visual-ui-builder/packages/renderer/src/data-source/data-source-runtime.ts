@@ -120,7 +120,7 @@ function isMappedRecord(value: unknown): value is MappedRecord {
  * Reads a valid envelope total from a parsed response body, or `null`.
  *
  * Valid means the body is an object (not an array) carrying a `total`
- * property that is a finite, non-negative integer — the shape server-paged
+ * property that is a finite, non-negative number — the shape server-paged
  * endpoints return (e.g. `{ items, total, limit, offset }`). Anything else
  * yields `null`, which the runtime treats as "no total": the bound element's
  * attribute is removed rather than written.
@@ -132,7 +132,7 @@ function extractResponseTotal(body: unknown): number | null {
   const total = (body as Record<string, unknown>).total;
   if (
     typeof total !== "number" ||
-    !Number.isInteger(total) ||
+    !Number.isFinite(total) ||
     total < 0
   ) {
     return null;

@@ -540,7 +540,7 @@ test("envelope: a non-numeric or negative total removes data-bound-total", async
   );
 });
 
-test("envelope: a fractional total removes data-bound-total", async () => {
+test("envelope: a fractional total is written to data-bound-total", async () => {
   const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }], total: 42.5 });
   const runtime = runtimeFor(fetch);
   const element = new EventElement("ui-table");
@@ -559,10 +559,12 @@ test("envelope: a fractional total removes data-bound-total", async () => {
   runtime.mount(instance, element as unknown as HTMLElement);
   await flush();
 
+  // The requirement accepts any finite, non-negative numeric total; a
+  // fractional value is unusual but still valid for the bound element.
   assertEqual(
     element.getAttribute("data-bound-total"),
-    null,
-    "Only whole-number totals may be written — consumers parse them as integers."
+    "42.5",
+    "Any finite non-negative numeric total is written, even a fractional one."
   );
 });
 
