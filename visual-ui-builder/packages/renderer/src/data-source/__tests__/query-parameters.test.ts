@@ -4,10 +4,11 @@
  * Covers: declarative `query` merging into the fetch URL with proper
  * URLSearchParams encoding, `updateQuery` merging/removal and single
  * re-fetch (including unknown instance ids), stale-response protection when a
- * slow earlier request resolves after a newer one, and the table
+ * slow earlier request resolves after a newer one, the table
  * `page-change` / `sort-change` wiring that re-fetches with the new
- * parameters. Uses a fake fetch injected through the adapter so no real
- * network requests are issued.
+ * parameters, and writing a response envelope's numeric `total` to
+ * `data-bound-total` on rows-bound elements. Uses a fake fetch injected
+ * through the adapter so no real network requests are issued.
  */
 
 interface TestResult {
@@ -192,7 +193,8 @@ function deferredFetch(): {
 function restDataSource(
   url: string,
   query?: Record<string, string>,
-  mapping?: Record<string, string>
+  mapping?: Record<string, string>,
+  responsePath?: string
 ): DataSource {
   return {
     type: "rest",
@@ -200,6 +202,7 @@ function restDataSource(
     url,
     ...(query ? { query } : {}),
     ...(mapping ? { mapping } : {}),
+    ...(responsePath ? { responsePath } : {}),
     loadOn: "mount",
   };
 }
@@ -409,6 +412,130 @@ test("table: sort-change sets the sort parameter and reloads from offset 0", asy
     urls[2],
     "https://api.example.com/table?limit=10&offset=0&sort=-name",
     "sort-change must set sort and reset the offset to the first page."
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Response envelope total -> data-bound-total
+// ---------------------------------------------------------------------------
+
+test("envelope: a numeric total sets data-bound-total on rows-bound elements", async () => {
+  const { fetch, urls } = recordingFetch({
+    items: [{ name: "One", id: 1 }],
+    total: 42,
+    limit: 10,
+    offset: 0,
+  });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  const instance = makeInstance(
+    "q6",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(urls.length, 1);
+  assertEqual(element.getAttribute("data-bound-total"), "42");
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+});
+
+test("envelope: a body without a total removes data-bound-total", async () => {
+  const { fetch } = recordingFetch([{ name: "One", id: 1 }]);
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  // Simulate a previous page that carried a total; a newer response without
+  // one must clear it rather than leave a stale value behind.
+  element.setAttribute("data-bound-total", "999");
+  const instance = makeInstance(
+    "q7",
+    "table",
+    restDataSource("https://api.example.com/table")
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "A response without a valid total must remove data-bound-total."
+  );
+});
+
+test("envelope: an ignored stale response writes no total", async () => {
+  const { fetch, urls, resolveNext } = deferredFetch();
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  const instance = makeInstance(
+    "q8",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      { page: "1" },
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+  assertEqual(urls.length, 1);
+
+  // A newer request starts while the first is still in flight.
+  runtime.updateQuery("q8", { page: "2" });
+  await flush();
+  assertEqual(urls.length, 2);
+
+  // The NEWER request finishes first and writes its total.
+  resolveNext({ items: [{ name: "New", id: 2 }], total: 200 });
+  await flush();
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(element.getAttribute("data-bound-total"), "200");
+
+  // The older, slow request finishes last with a different total — it must
+  // be ignored and must not touch the attribute.
+  resolveNext({ items: [{ name: "Old", id: 1 }], total: 100 });
+  await flush();
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    "200",
+    "A stale ignored response must not write its total."
+  );
+});
+
+test("envelope: a non-numeric or negative total removes data-bound-total", async () => {
+  const { fetch } = recordingFetch({ items: [], total: "many" });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "5");
+  const instance = makeInstance(
+    "q9",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "Only finite non-negative numeric totals may be written."
   );
 });
 
