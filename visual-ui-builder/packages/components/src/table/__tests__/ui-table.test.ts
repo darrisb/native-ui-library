@@ -318,6 +318,17 @@ function findNext(element: HTMLElement): MockElement | undefined {
   );
 }
 
+function findPageInfo(element: HTMLElement): MockElement | undefined {
+  const pagination = findPagination(element);
+  if (!pagination) {
+    return undefined;
+  }
+  return pagination.children.find(
+    (child): child is MockElement =>
+      child instanceof MockElement && child.attributes.get("part") === "page-info"
+  );
+}
+
 function findError(element: HTMLElement): MockElement | undefined {
   return findPart(element, "error");
 }
@@ -554,6 +565,118 @@ test("Next is disabled when fewer rows than page-size arrived", () => {
 
   assertTrue(findNext(element)!.disabled, "Expected Next to be disabled on a short page.");
   assertTrue(findPrevious(element)!.disabled, "Expected Previous to be disabled at offset 0.");
+});
+
+test("Page info shows the range and total with thousands separators", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "8860");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  const info = findPageInfo(element);
+  assertTrue(info !== undefined, "Expected a page-info element.");
+  assertEqual(info!.getAttribute("aria-live"), "polite", "Expected aria-live=polite.");
+  assertEqual(
+    info!.textContent,
+    "Showing 1\u20132 of 8,860",
+    "Expected the range and total with separators."
+  );
+
+  findNext(element)!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 3\u20134 of 8,860",
+    "Expected the info line to follow the page change."
+  );
+});
+
+test("Page info shows the range only when no total is known", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132",
+    "Expected the range without a total."
+  );
+});
+
+test("Page info is blank while loading and in the empty state", () => {
+  const element = createTableElement();
+  element.setAttribute("data-ds-status", "loading");
+  element.setAttribute("data-bound-total", "8860");
+  assertEqual(findPageInfo(element)!.textContent, "", "Expected a blank line while loading.");
+
+  element.setAttribute("data-ds-status", "empty");
+  assertEqual(findPageInfo(element)!.textContent, "", "Expected a blank line when empty.");
+});
+
+test("data-bound-total wins over a plain total attribute", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("total", "5");
+  element.setAttribute("data-bound-total", "8860");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132 of 8,860",
+    "Expected data-bound-total to win over total."
+  );
+});
+
+test("Next is disabled on the last page when the total is known", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "4");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertTrue(!findNext(element)!.disabled, "Expected Next enabled before the last page.");
+  findNext(element)!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 3\u20134 of 4",
+    "Expected the last page's range and total."
+  );
+  assertTrue(
+    findNext(element)!.disabled,
+    "Expected Next disabled when offset + rows reaches the total."
+  );
+});
+
+test("A sort change resets the page info to the first page", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "4");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  findNext(element)!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+  assertEqual(findPageInfo(element)!.textContent, "Showing 3\u20134 of 4");
+
+  clickHeader(element, 0);
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132 of 4",
+    "Expected the info line back to the first page after a sort change."
+  );
+  assertTrue(findPrevious(element)!.disabled, "Expected Previous disabled back at offset 0.");
 });
 
 test("Loading state sets aria-busy and renders a loading row", () => {

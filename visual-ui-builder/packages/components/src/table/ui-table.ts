@@ -111,6 +111,17 @@ const tableStyles = `
   outline-offset: 1px;
 }
 
+[part="page-info"] {
+  align-self: center;
+  color: var(--ui-table-page-info-color, var(--ui-color-muted-foreground, #71717a));
+  font-size: 0.875rem;
+}
+
+/* An empty info line should not take part in the pager layout. */
+[part="page-info"]:empty {
+  display: none;
+}
+
 [part="error"] {
   margin-top: 0.25rem;
   padding: 0.25rem 0.5rem;
@@ -183,6 +194,26 @@ function parsePageSize(value: string | null): number {
   return parsed;
 }
 
+/**
+ * Parses the total row count written by the renderer ("data-bound-total")
+ * or a plain consumer "total" attribute. A missing, non-numeric, or
+ * negative value means the total is unknown.
+ */
+function parseTotal(value: string | null): number | null {
+  if (value === null || value.trim() === "") {
+    return null;
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isNaN(parsed) || parsed < 0) {
+    return null;
+  }
+  return parsed;
+}
+
+function formatCount(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
 function deriveColumns(rows: readonly TableRowRecord[]): TableColumn[] {
   if (rows.length === 0) {
     return [];
@@ -216,6 +247,11 @@ function getStatus(el: UITable): DataSourceStatus {
  * - page-size:        rows per page for the pagination buttons (default 10)
  * - sort:             current sort order, e.g. "name" or "-name"
  * - data-bound-rows:  JSON array of row records written by the binding adapter
+ * - data-bound-total: whole-number total row count written by the binding
+ *                     adapter; a plain "total" attribute is also accepted,
+ *                     but data-bound-total wins when both are set. When a
+ *                     total is known, the pager shows "Showing {first}–{last}
+ *                     of {total}" and Next is disabled on the last page.
  * - data-ds-status:   one of idle, loading, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
  *
@@ -235,6 +271,8 @@ export class UITable extends HTMLElement {
       "page-size",
       "sort",
       "data-bound-rows",
+      "data-bound-total",
+      "total",
       "data-ds-status",
       "data-ds-error",
     ];
@@ -244,6 +282,7 @@ export class UITable extends HTMLElement {
   private theadEl: HTMLTableSectionElement;
   private tbodyEl: HTMLTableSectionElement;
   private previousBtn: HTMLButtonElement;
+  private pageInfoEl: HTMLSpanElement;
   private nextBtn: HTMLButtonElement;
   private errorEl: HTMLDivElement;
   /** Header cells currently rendered, reused while the column set is unchanged. */
@@ -284,6 +323,14 @@ export class UITable extends HTMLElement {
       this.requestPage(-1);
     });
     pagination.appendChild(this.previousBtn);
+
+    // Range/total line ("Showing 21–40 of 8,860") between the two buttons.
+    // Announced politely so screen readers hear page moves without
+    // interrupting; the text is set by update().
+    this.pageInfoEl = document.createElement("span");
+    this.pageInfoEl.setAttribute("part", "page-info");
+    this.pageInfoEl.setAttribute("aria-live", "polite");
+    pagination.appendChild(this.pageInfoEl);
 
     this.nextBtn = document.createElement("button");
     this.nextBtn.setAttribute("part", "next");
@@ -348,9 +395,12 @@ export class UITable extends HTMLElement {
     }
 
     // Pagination button state: Next is disabled when fewer rows than
-    // page-size arrived, Previous when the current offset is 0. Both are
-    // disabled while a new page is being loaded.
+    // page-size arrived, or — when the total row count is known — when the
+    // current page already reaches the end of the data. Previous is
+    // disabled when the current offset is 0. Both are disabled while a new
+    // page is being loaded.
     const rowCount = (rows ?? []).length;
+    const total = this.getTotal();
     const setButtonDisabled = (btn: HTMLButtonElement, disabled: boolean) => {
       btn.disabled = disabled;
       if (disabled) {
@@ -360,7 +410,45 @@ export class UITable extends HTMLElement {
       }
     };
     setButtonDisabled(this.previousBtn, status === "loading" || this._offset <= 0);
-    setButtonDisabled(this.nextBtn, status === "loading" || rowCount < pageSize);
+    setButtonDisabled(
+      this.nextBtn,
+      status === "loading" ||
+        rowCount < pageSize ||
+        (total !== null && this._offset + rowCount >= total),
+    );
+
+    this.setPageInfoText(status, rowCount, total);
+  }
+
+  /** The total row count: data-bound-total wins over a plain total attribute. */
+  private getTotal(): number | null {
+    return (
+      parseTotal(this.getAttribute("data-bound-total")) ??
+      parseTotal(this.getAttribute("total"))
+    );
+  }
+
+  /**
+   * Renders the pager's range line: "Showing {first}–{last} of {total}"
+   * with en-US thousands separators, or just "Showing {first}–{last}"
+   * when the total is unknown. first is offset + 1 and last is offset +
+   * the number of rows on this page. The line is blank while loading,
+   * when there is nothing to show, or in the empty state.
+   */
+  private setPageInfoText(
+    status: DataSourceStatus,
+    rowCount: number,
+    total: number | null,
+  ): void {
+    if (status === "loading" || status === "empty" || rowCount === 0) {
+      this.pageInfoEl.textContent = "";
+      return;
+    }
+    const first = this._offset + 1;
+    const last = this._offset + rowCount;
+    const range = `Showing ${formatCount(first)}\u2013${formatCount(last)}`;
+    this.pageInfoEl.textContent =
+      total !== null ? `${range} of ${formatCount(total)}` : range;
   }
 
   /** Shows the message in part="error", hiding the part when there is none. */
@@ -468,7 +556,12 @@ export class UITable extends HTMLElement {
     const rows = parseRowsJSON(this.getAttribute("data-bound-rows"));
     const rowCount = (rows ?? []).length;
 
-    if (direction === 1 && rowCount < limit) {
+    const total = this.getTotal();
+
+    if (
+      direction === 1 &&
+      (rowCount < limit || (total !== null && this._offset + rowCount >= total))
+    ) {
       return;
     }
     const next = this._offset + direction * limit;

@@ -103,6 +103,17 @@
   outline-offset: 1px;
 }
 
+[part="page-info"] {
+  align-self: center;
+  color: var(--ui-table-page-info-color, var(--ui-color-muted-foreground, #71717a));
+  font-size: 0.875rem;
+}
+
+/* An empty info line should not take part in the pager layout. */
+[part="page-info"]:empty {
+  display: none;
+}
+
 [part="error"] {
   margin-top: 0.25rem;
   padding: 0.25rem 0.5rem;
