@@ -247,8 +247,10 @@ function getStatus(el: UITable): DataSourceStatus {
  * - data-bound-rows:  JSON array of row records written by the binding adapter
  * - data-bound-total: whole-number total row count written by the binding
  *                     adapter; a plain "total" attribute is also accepted,
- *                     but data-bound-total wins when both are set. When a
- *                     total is known, the pager shows "Showing {first}–{last}
+ *                     but data-bound-total wins when both are set — even
+ *                     when data-bound-total is malformed, in which case the
+ *                     total counts as unknown instead of falling back to the
+ *                     plain total. When a total is known, the pager shows "Showing {first}–{last}
  *                     of {total}" and Next is disabled on the last page.
  * - data-ds-status:   one of idle, loading, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
@@ -435,12 +437,19 @@ export class UITable extends HTMLElement {
     this.setPageInfoText(status, rowCount, total);
   }
 
-  /** The total row count: data-bound-total wins over a plain total attribute. */
+  /**
+   * The total row count: data-bound-total wins over a plain total attribute.
+   * Its presence (even when malformed) suppresses the plain total: the
+   * binding layer owns the total once it writes the attribute, so a broken
+   * data-bound-total counts as unknown rather than letting a stale plain
+   * total leak through.
+   */
   private getTotal(): number | null {
-    return (
-      parseTotal(this.getAttribute("data-bound-total")) ??
-      parseTotal(this.getAttribute("total"))
-    );
+    const bound = this.getAttribute("data-bound-total");
+    if (bound !== null) {
+      return parseTotal(bound);
+    }
+    return parseTotal(this.getAttribute("total"));
   }
 
   /**

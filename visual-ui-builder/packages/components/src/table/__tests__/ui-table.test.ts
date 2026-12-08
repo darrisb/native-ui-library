@@ -731,6 +731,23 @@ test("A malformed total attribute counts as unknown, not as a wrong total", () =
   );
 });
 
+test("A malformed data-bound-total suppresses a valid plain total attribute", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("total", "5");
+  element.setAttribute("data-bound-total", "1,000");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132",
+    "Expected a broken data-bound-total to count as unknown, not to fall back to total."
+  );
+});
+
 test("A host-driven rows reload resets the tracked offset to the first page", () => {
   const element = createTableElement();
   element.setAttribute("page-size", "2");
