@@ -120,7 +120,7 @@ function isMappedRecord(value: unknown): value is MappedRecord {
  * Reads a valid envelope total from a parsed response body, or `null`.
  *
  * Valid means the body is an object (not an array) carrying a `total`
- * property that is a finite, non-negative number — the shape server-paged
+ * property that is a finite, non-negative integer — the shape server-paged
  * endpoints return (e.g. `{ items, total, limit, offset }`). Anything else
  * yields `null`, which the runtime treats as "no total": the bound element's
  * attribute is removed rather than written.
@@ -130,7 +130,11 @@ function extractResponseTotal(body: unknown): number | null {
     return null;
   }
   const total = (body as Record<string, unknown>).total;
-  if (typeof total !== "number" || !Number.isFinite(total) || total < 0) {
+  if (
+    typeof total !== "number" ||
+    !Number.isInteger(total) ||
+    total < 0
+  ) {
     return null;
   }
   return total;
@@ -604,7 +608,7 @@ export class DataSourceRuntime {
    * Writes the response envelope's total count to elements bound with the
    * "rows" target, so server-paged tables (e.g. `<ui-table>`) can display it.
    *
-   * When the parsed body is an object with a finite, non-negative numeric
+   * When the parsed body is an object with a finite, non-negative integer
    * `total`, it is written as `data-bound-total`; otherwise any previous
    * value is removed so a stale total never survives a newer response that
    * lacks one. The adapter signature is untouched: the runtime applies this

@@ -210,14 +210,15 @@ function restDataSource(
 function makeInstance(
   id: string,
   type: string,
-  dataSource: DataSource
+  dataSource: DataSource,
+  bindings: ComponentInstance["bindings"] = [{ target: "rows" }]
 ): ComponentInstance {
   return {
     id,
     type,
     properties: {},
     dataSource,
-    bindings: [{ target: "rows" }],
+    bindings,
   };
 }
 
@@ -536,6 +537,91 @@ test("envelope: a non-numeric or negative total removes data-bound-total", async
     element.getAttribute("data-bound-total"),
     null,
     "Only finite non-negative numeric totals may be written."
+  );
+});
+
+test("envelope: a fractional total removes data-bound-total", async () => {
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }], total: 42.5 });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "5");
+  const instance = makeInstance(
+    "q10",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "Only whole-number totals may be written — consumers parse them as integers."
+  );
+});
+
+test("envelope: an object body without a total property removes data-bound-total", async () => {
+  // An object body (not an array) that simply carries no `total` key must
+  // take the missing-property branch and clear any stale value.
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }] });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "999");
+  const instance = makeInstance(
+    "q11",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "An object body without a total property must remove data-bound-total."
+  );
+});
+
+test("envelope: an element not bound to rows is never touched", async () => {
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }], total: 42 });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "7");
+  // A non-rows target (e.g. a future Dropdown's options) must leave the
+  // attribute exactly as-is: neither written nor removed.
+  const instance = makeInstance(
+    "q12",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    ),
+    [{ target: "options" }]
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    "7",
+    "A non-rows-bound element must be left untouched."
   );
 });
 
