@@ -122,6 +122,7 @@ Paginated, sortable data table with typed columns.
 | `page-size`       | Rows per page for the pagination buttons (default 10).                    |
 | `sort`            | Current sort order, e.g. `name` or `-name`.                              |
 | `data-bound-rows` | JSON array written by the renderer's `rows` binding adapter.             |
+| `data-bound-total` | Whole-number total row count; a plain `total` attribute is also accepted (with `data-bound-total` winning). When the total is known, the pager shows a `Showing {first}–{last} of {total}` line and Next is disabled on the last page. |
 | `data-ds-status`  | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
 | `data-ds-error`   | Error message shown when `data-ds-status` is `error`.                    |
 

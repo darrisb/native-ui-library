@@ -679,6 +679,122 @@ test("A sort change resets the page info to the first page", () => {
   assertTrue(findPrevious(element)!.disabled, "Expected Previous disabled back at offset 0.");
 });
 
+test("A plain total attribute is used when data-bound-total is absent", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("total", "8860");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132 of 8,860",
+    "Expected the plain total attribute to feed the info line."
+  );
+  assertTrue(
+    !findNext(element)!.disabled,
+    "Expected Next enabled while the plain total is far ahead."
+  );
+
+  const lastPage = createTableElement();
+  lastPage.setAttribute("page-size", "2");
+  lastPage.setAttribute("total", "2");
+  lastPage.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+  assertTrue(
+    findNext(lastPage)!.disabled,
+    "Expected Next disabled on the last page of the plain total."
+  );
+});
+
+test("A malformed total attribute counts as unknown, not as a wrong total", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "1,000");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20132",
+    "Expected a pre-formatted total to be treated as unknown."
+  );
+  assertTrue(
+    !findNext(element)!.disabled,
+    "Expected Next not disabled by a malformed total."
+  );
+});
+
+test("A host-driven rows reload resets the tracked offset to the first page", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "8860");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  findNext(element)!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+  assertEqual(findPageInfo(element)!.textContent, "Showing 3\u20134 of 8,860");
+
+  // The host answers the page request with page-2 rows: the tracked
+  // offset is kept and the pending request is settled.
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "c" }, { name: "d" }])
+  );
+  assertEqual(findPageInfo(element)!.textContent, "Showing 3\u20134 of 8,860");
+
+  // A filter re-fetch replaces the rows without a page request from the
+  // component: the host restarted from offset 0, so the pager follows.
+  element.setAttribute("data-bound-rows", JSON.stringify([{ name: "a" }]));
+  element.setAttribute("data-bound-total", "12");
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20131 of 12",
+    "Expected the range to restart from the first page after a host-driven reload."
+  );
+  assertTrue(
+    findPrevious(element)!.disabled,
+    "Expected Previous disabled back at offset 0."
+  );
+});
+
+test("Rows replaced while the offset exceeds the total show a sane range", () => {
+  const element = createTableElement();
+  element.setAttribute("page-size", "2");
+  element.setAttribute("data-bound-total", "4");
+  element.setAttribute(
+    "data-bound-rows",
+    JSON.stringify([{ name: "a" }, { name: "b" }])
+  );
+
+  findNext(element)!.dispatchEvent(new MockEvent("click", { bubbles: true, composed: true }));
+  assertEqual(findPageInfo(element)!.textContent, "Showing 3\u20134 of 4");
+
+  // The page response shrinks the dataset below the tracked offset; the
+  // line must never print a range beyond the total.
+  element.setAttribute("data-bound-total", "1");
+  element.setAttribute("data-bound-rows", JSON.stringify([{ name: "a" }]));
+
+  assertEqual(
+    findPageInfo(element)!.textContent,
+    "Showing 1\u20131 of 1",
+    "Expected the range clamped to the total."
+  );
+  assertTrue(
+    findNext(element)!.disabled,
+    "Expected Next disabled once the offset passes the total."
+  );
+});
+
 test("Loading state sets aria-busy and renders a loading row", () => {
   const element = createTableElement();
   element.setAttribute("data-ds-status", "loading");
@@ -1032,6 +1148,12 @@ test("Table pager and error styles use theme tokens", () => {
       "var(--ui-table-error-color, var(--ui-color-danger, #dc2626))"
     ),
     "Expected the error text to fall back to --ui-color-danger."
+  );
+  assertTrue(
+    styles.includes(
+      "var(--ui-table-page-info-color, var(--ui-color-muted-foreground, #71717a))"
+    ),
+    "Expected the page info text to fall back to --ui-color-muted-foreground."
   );
 });
 
