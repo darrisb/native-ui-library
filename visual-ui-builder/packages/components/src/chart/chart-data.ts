@@ -98,7 +98,10 @@ const COMPACT_THRESHOLD = 1_000;
  *
  * The `"compact"` style keeps plain values below 1,000 and uses compact
  * notation at or above 1,000 (in magnitude), e.g. `18400` → `"18.4K"`,
- * `500000` → `"$500K"`, `1500000` → `"$1.5M"`.
+ * `500000` → `"$500K"`, `1500000` → `"$1.5M"`. Below 1,000, compact currency
+ * drops the exact style's forced decimals — `0` → `"$0"`, `5` → `"$5"`,
+ * `12.5` → `"$12.5"`, with at most one decimal place — while `number` and
+ * `percent` are unchanged.
  *
  * @param value    The numeric value to format.
  * @param format   The display format.
@@ -124,12 +127,17 @@ export function formatValue(
   }
 
   if (format === "currency") {
+    // Compact style keeps small values plain but drops the exact style's
+    // forced decimals: $0, $5, $12.5 — at most one decimal place. The exact
+    // style still always shows exactly two decimals.
     const formatter = new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
       ...(useCompact
         ? { notation: "compact" as const, maximumSignificantDigits: 3 }
-        : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        : style === "compact"
+          ? { minimumFractionDigits: 0, maximumFractionDigits: 1 }
+          : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     });
     return formatter.format(value);
   }
