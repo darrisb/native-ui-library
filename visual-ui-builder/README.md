@@ -100,7 +100,12 @@ All components are native Web Components with Shadow DOM; they never fetch.
 Data arrives through attributes written by the renderer's binding adapters:
 `data-bound-rows` (JSON array of mapped records) plus the data source status
 attributes `data-ds-status` (`loading`, `ready`, `empty`, `error`) and
-`data-ds-error`.
+`data-ds-error`. When a component has a `rows` binding and the response body
+is an object carrying a finite, non-negative `total` property (the shape
+server-paged endpoints return, e.g. `{ items, total, limit, offset }`), the
+data source runtime also writes `data-bound-total` on the element; a response
+without one removes the attribute, so a stale total never survives a newer
+response that lacks it.
 
 ### `<ui-badge>`
 
@@ -122,6 +127,7 @@ Paginated, sortable data table with typed columns.
 | `page-size`       | Rows per page for the pagination buttons (default 10).                    |
 | `sort`            | Current sort order, e.g. `name` or `-name`.                              |
 | `data-bound-rows` | JSON array written by the renderer's `rows` binding adapter.             |
+| `data-bound-total` | Whole-number total row count, written by the renderer from the response envelope's `total` (a plain `total` attribute is also accepted, with `data-bound-total` winning). When the total is known, the pager shows a `Showing {first}–{last} of {total}` line between Previous and Next, and Next is disabled on the last page. |
 | `data-ds-status`  | Data source lifecycle state: `loading`, `ready`, `empty`, `error`.       |
 | `data-ds-error`   | Error message shown when `data-ds-status` is `error`.                    |
 
@@ -269,7 +275,7 @@ helper, which takes a `format` (`number`, `currency` or `percent`) and a
 | Style      | Behaviour                                                                                                      | Example                      |
 | ---------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `exact`    | The default. Always shows the full number: up to 2 decimals for `number` and `currency`, 1 for `percent`.        | `18368749.06` → `$18,368,749.06` |
-| `compact`  | Plain values below 1,000; compact notation (`K`/`M`) at or above 1,000, with up to 3 significant digits.         | `18400` → `18.4K`, `1500000` → `$1.5M` |
+| `compact`  | Plain values below 1,000; compact notation (`K`/`M`) at or above 1,000, with up to 3 significant digits. Compact currency below 1,000 drops the exact style's forced decimals — `0` → `$0`, `12.5` → `$12.5`, at most 1 decimal — while `number` and `percent` are unchanged. | `18400` → `18.4K`, `1500000` → `$1.5M`, `0` → `$0` |
 
 Tooltips and KPI tile values use the `exact` style (the default) so users can
 read the precise figure; chart axis tick labels use the `compact` style so a

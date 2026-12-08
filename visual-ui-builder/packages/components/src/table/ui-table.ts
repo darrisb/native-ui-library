@@ -111,6 +111,17 @@ const tableStyles = `
   outline-offset: 1px;
 }
 
+[part="page-info"] {
+  align-self: center;
+  color: var(--ui-table-page-info-color, var(--ui-color-muted-foreground, #71717a));
+  font-size: 0.875rem;
+}
+
+/* An empty info line should not take part in the pager layout. */
+[part="page-info"]:empty {
+  display: none;
+}
+
 [part="error"] {
   margin-top: 0.25rem;
   padding: 0.25rem 0.5rem;
@@ -183,6 +194,24 @@ function parsePageSize(value: string | null): number {
   return parsed;
 }
 
+/**
+ * Parses the total row count written by the renderer ("data-bound-total")
+ * or a plain consumer "total" attribute. Only a whole number counts:
+ * a missing, negative, fractional, or otherwise non-integer value
+ * (including pre-formatted text like "1,000" or "1e3") means the total
+ * is unknown.
+ */
+function parseTotal(value: string | null): number | null {
+  if (value === null || !/^\s*\d+\s*$/.test(value)) {
+    return null;
+  }
+  return Number.parseInt(value, 10);
+}
+
+function formatCount(value: number): string {
+  return value.toLocaleString("en-US");
+}
+
 function deriveColumns(rows: readonly TableRowRecord[]): TableColumn[] {
   if (rows.length === 0) {
     return [];
@@ -216,6 +245,13 @@ function getStatus(el: UITable): DataSourceStatus {
  * - page-size:        rows per page for the pagination buttons (default 10)
  * - sort:             current sort order, e.g. "name" or "-name"
  * - data-bound-rows:  JSON array of row records written by the binding adapter
+ * - data-bound-total: whole-number total row count written by the binding
+ *                     adapter; a plain "total" attribute is also accepted,
+ *                     but data-bound-total wins when both are set — even
+ *                     when data-bound-total is malformed, in which case the
+ *                     total counts as unknown instead of falling back to the
+ *                     plain total. When a total is known, the pager shows "Showing {first}–{last}
+ *                     of {total}" and Next is disabled on the last page.
  * - data-ds-status:   one of idle, loading, empty, error
  * - data-ds-error:    error message text shown when data-ds-status is "error"
  *
@@ -235,6 +271,8 @@ export class UITable extends HTMLElement {
       "page-size",
       "sort",
       "data-bound-rows",
+      "data-bound-total",
+      "total",
       "data-ds-status",
       "data-ds-error",
     ];
@@ -244,6 +282,7 @@ export class UITable extends HTMLElement {
   private theadEl: HTMLTableSectionElement;
   private tbodyEl: HTMLTableSectionElement;
   private previousBtn: HTMLButtonElement;
+  private pageInfoEl: HTMLSpanElement;
   private nextBtn: HTMLButtonElement;
   private errorEl: HTMLDivElement;
   /** Header cells currently rendered, reused while the column set is unchanged. */
@@ -252,6 +291,10 @@ export class UITable extends HTMLElement {
   private headerKey: string | null = null;
   /** Offset of the page currently displayed, tracked between page-change requests. */
   private _offset = 0;
+  /** The data-bound-rows value last rendered, used to spot host-driven reloads. */
+  private rowsSignature: string | null = null;
+  /** True between a page-change request and the rows written in response. */
+  private pendingPageRequest = false;
 
   constructor() {
     super();
@@ -284,6 +327,14 @@ export class UITable extends HTMLElement {
       this.requestPage(-1);
     });
     pagination.appendChild(this.previousBtn);
+
+    // Range/total line ("Showing 21–40 of 8,860") between the two buttons.
+    // Announced politely so screen readers hear page moves without
+    // interrupting; the text is set by update().
+    this.pageInfoEl = document.createElement("span");
+    this.pageInfoEl.setAttribute("part", "page-info");
+    this.pageInfoEl.setAttribute("aria-live", "polite");
+    pagination.appendChild(this.pageInfoEl);
 
     this.nextBtn = document.createElement("button");
     this.nextBtn.setAttribute("part", "next");
@@ -319,6 +370,19 @@ export class UITable extends HTMLElement {
     const pageSize = parsePageSize(this.getAttribute("page-size"));
     const sort = this.getAttribute("sort") ?? "";
 
+    // A rows write the component did not ask for (e.g. a filter change
+    // re-fetching the query from offset 0) means the host restarted from
+    // the first page, so the tracked offset must follow; rows that answer
+    // this component's own page-change request keep the tracked offset.
+    const rowsAttr = this.getAttribute("data-bound-rows");
+    if (rowsAttr !== this.rowsSignature) {
+      if (!this.pendingPageRequest) {
+        this._offset = 0;
+      }
+      this.pendingPageRequest = false;
+      this.rowsSignature = rowsAttr;
+    }
+
     const rows = parseRowsJSON(this.getAttribute("data-bound-rows"));
     // Declared columns win; when the attribute is absent, invalid, or yields
     // no usable column, fall back to the keys of the first row.
@@ -348,9 +412,12 @@ export class UITable extends HTMLElement {
     }
 
     // Pagination button state: Next is disabled when fewer rows than
-    // page-size arrived, Previous when the current offset is 0. Both are
-    // disabled while a new page is being loaded.
+    // page-size arrived, or — when the total row count is known — when the
+    // current page already reaches the end of the data. Previous is
+    // disabled when the current offset is 0. Both are disabled while a new
+    // page is being loaded.
     const rowCount = (rows ?? []).length;
+    const total = this.getTotal();
     const setButtonDisabled = (btn: HTMLButtonElement, disabled: boolean) => {
       btn.disabled = disabled;
       if (disabled) {
@@ -360,7 +427,58 @@ export class UITable extends HTMLElement {
       }
     };
     setButtonDisabled(this.previousBtn, status === "loading" || this._offset <= 0);
-    setButtonDisabled(this.nextBtn, status === "loading" || rowCount < pageSize);
+    setButtonDisabled(
+      this.nextBtn,
+      status === "loading" ||
+        rowCount < pageSize ||
+        (total !== null && this._offset + rowCount >= total),
+    );
+
+    this.setPageInfoText(status, rowCount, total);
+  }
+
+  /**
+   * The total row count: data-bound-total wins over a plain total attribute.
+   * Its presence (even when malformed) suppresses the plain total: the
+   * binding layer owns the total once it writes the attribute, so a broken
+   * data-bound-total counts as unknown rather than letting a stale plain
+   * total leak through.
+   */
+  private getTotal(): number | null {
+    const bound = this.getAttribute("data-bound-total");
+    if (bound !== null) {
+      return parseTotal(bound);
+    }
+    return parseTotal(this.getAttribute("total"));
+  }
+
+  /**
+   * Renders the pager's range line: "Showing {first}–{last} of {total}"
+   * with en-US thousands separators, or just "Showing {first}–{last}"
+   * when the total is unknown. first is offset + 1 and last is offset +
+   * the number of rows on this page; both are clamped to the total when
+   * it is known. The line is blank while loading,
+   * when there is nothing to show, or in the empty state.
+   */
+  private setPageInfoText(
+    status: DataSourceStatus,
+    rowCount: number,
+    total: number | null,
+  ): void {
+    if (status === "loading" || status === "empty" || rowCount === 0) {
+      this.pageInfoEl.textContent = "";
+      return;
+    }
+    const first = this._offset + 1;
+    const last = this._offset + rowCount;
+    // A total the host wrote after a reload can be below the tracked
+    // offset; the line must never print a range beyond the total.
+    const clampedFirst = total !== null ? Math.min(first, total) : first;
+    const clampedLast = total !== null ? Math.min(last, total) : last;
+    const range =
+      `Showing ${formatCount(clampedFirst)}\u2013${formatCount(clampedLast)}`;
+    this.pageInfoEl.textContent =
+      total !== null ? `${range} of ${formatCount(total)}` : range;
   }
 
   /** Shows the message in part="error", hiding the part when there is none. */
@@ -468,7 +586,12 @@ export class UITable extends HTMLElement {
     const rows = parseRowsJSON(this.getAttribute("data-bound-rows"));
     const rowCount = (rows ?? []).length;
 
-    if (direction === 1 && rowCount < limit) {
+    const total = this.getTotal();
+
+    if (
+      direction === 1 &&
+      (rowCount < limit || (total !== null && this._offset + rowCount >= total))
+    ) {
       return;
     }
     const next = this._offset + direction * limit;
@@ -476,6 +599,9 @@ export class UITable extends HTMLElement {
       return;
     }
     this._offset = next;
+    // The host is expected to write a fresh data-bound-rows payload in
+    // response; until then a rows change counts as a host-driven reload.
+    this.pendingPageRequest = true;
     this.dispatchEvent(
       new CustomEvent("page-change", {
         bubbles: true,

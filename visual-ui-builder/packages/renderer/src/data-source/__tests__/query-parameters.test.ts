@@ -4,10 +4,11 @@
  * Covers: declarative `query` merging into the fetch URL with proper
  * URLSearchParams encoding, `updateQuery` merging/removal and single
  * re-fetch (including unknown instance ids), stale-response protection when a
- * slow earlier request resolves after a newer one, and the table
+ * slow earlier request resolves after a newer one, the table
  * `page-change` / `sort-change` wiring that re-fetches with the new
- * parameters. Uses a fake fetch injected through the adapter so no real
- * network requests are issued.
+ * parameters, and writing a response envelope's numeric `total` to
+ * `data-bound-total` on rows-bound elements. Uses a fake fetch injected
+ * through the adapter so no real network requests are issued.
  */
 
 interface TestResult {
@@ -192,7 +193,8 @@ function deferredFetch(): {
 function restDataSource(
   url: string,
   query?: Record<string, string>,
-  mapping?: Record<string, string>
+  mapping?: Record<string, string>,
+  responsePath?: string
 ): DataSource {
   return {
     type: "rest",
@@ -200,6 +202,7 @@ function restDataSource(
     url,
     ...(query ? { query } : {}),
     ...(mapping ? { mapping } : {}),
+    ...(responsePath ? { responsePath } : {}),
     loadOn: "mount",
   };
 }
@@ -207,14 +210,15 @@ function restDataSource(
 function makeInstance(
   id: string,
   type: string,
-  dataSource: DataSource
+  dataSource: DataSource,
+  bindings: ComponentInstance["bindings"] = [{ target: "rows" }]
 ): ComponentInstance {
   return {
     id,
     type,
     properties: {},
     dataSource,
-    bindings: [{ target: "rows" }],
+    bindings,
   };
 }
 
@@ -409,6 +413,217 @@ test("table: sort-change sets the sort parameter and reloads from offset 0", asy
     urls[2],
     "https://api.example.com/table?limit=10&offset=0&sort=-name",
     "sort-change must set sort and reset the offset to the first page."
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Response envelope total -> data-bound-total
+// ---------------------------------------------------------------------------
+
+test("envelope: a numeric total sets data-bound-total on rows-bound elements", async () => {
+  const { fetch, urls } = recordingFetch({
+    items: [{ name: "One", id: 1 }],
+    total: 42,
+    limit: 10,
+    offset: 0,
+  });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  const instance = makeInstance(
+    "q6",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(urls.length, 1);
+  assertEqual(element.getAttribute("data-bound-total"), "42");
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+});
+
+test("envelope: a body without a total removes data-bound-total", async () => {
+  const { fetch } = recordingFetch([{ name: "One", id: 1 }]);
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  // Simulate a previous page that carried a total; a newer response without
+  // one must clear it rather than leave a stale value behind.
+  element.setAttribute("data-bound-total", "999");
+  const instance = makeInstance(
+    "q7",
+    "table",
+    restDataSource("https://api.example.com/table")
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "A response without a valid total must remove data-bound-total."
+  );
+});
+
+test("envelope: an ignored stale response writes no total", async () => {
+  const { fetch, urls, resolveNext } = deferredFetch();
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  const instance = makeInstance(
+    "q8",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      { page: "1" },
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+  assertEqual(urls.length, 1);
+
+  // A newer request starts while the first is still in flight.
+  runtime.updateQuery("q8", { page: "2" });
+  await flush();
+  assertEqual(urls.length, 2);
+
+  // The NEWER request finishes first and writes its total.
+  resolveNext({ items: [{ name: "New", id: 2 }], total: 200 });
+  await flush();
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(element.getAttribute("data-bound-total"), "200");
+
+  // The older, slow request finishes last with a different total — it must
+  // be ignored and must not touch the attribute.
+  resolveNext({ items: [{ name: "Old", id: 1 }], total: 100 });
+  await flush();
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    "200",
+    "A stale ignored response must not write its total."
+  );
+});
+
+test("envelope: a non-numeric or negative total removes data-bound-total", async () => {
+  const { fetch } = recordingFetch({ items: [], total: "many" });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "5");
+  const instance = makeInstance(
+    "q9",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "Only finite non-negative numeric totals may be written."
+  );
+});
+
+test("envelope: a fractional total is written to data-bound-total", async () => {
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }], total: 42.5 });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "5");
+  const instance = makeInstance(
+    "q10",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  // The requirement accepts any finite, non-negative numeric total; a
+  // fractional value is unusual but still valid for the bound element.
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    "42.5",
+    "Any finite non-negative numeric total is written, even a fractional one."
+  );
+});
+
+test("envelope: an object body without a total property removes data-bound-total", async () => {
+  // An object body (not an array) that simply carries no `total` key must
+  // take the missing-property branch and clear any stale value.
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }] });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "999");
+  const instance = makeInstance(
+    "q11",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    )
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    null,
+    "An object body without a total property must remove data-bound-total."
+  );
+});
+
+test("envelope: an element not bound to rows is never touched", async () => {
+  const { fetch } = recordingFetch({ items: [{ name: "One", id: 1 }], total: 42 });
+  const runtime = runtimeFor(fetch);
+  const element = new EventElement("ui-table");
+  element.setAttribute("data-bound-total", "7");
+  // A non-rows target (e.g. a future Dropdown's options) must leave the
+  // attribute exactly as-is: neither written nor removed.
+  const instance = makeInstance(
+    "q12",
+    "table",
+    restDataSource(
+      "https://api.example.com/table",
+      undefined,
+      undefined,
+      "items"
+    ),
+    [{ target: "options" }]
+  );
+
+  runtime.mount(instance, element as unknown as HTMLElement);
+  await flush();
+
+  assertEqual(element.getAttribute("data-ds-status"), "ready");
+  assertEqual(
+    element.getAttribute("data-bound-total"),
+    "7",
+    "A non-rows-bound element must be left untouched."
   );
 });
 

@@ -116,6 +116,30 @@ function isMappedRecord(value: unknown): value is MappedRecord {
   return true;
 }
 
+/**
+ * Reads a valid envelope total from a parsed response body, or `null`.
+ *
+ * Valid means the body is an object (not an array) carrying a `total`
+ * property that is a finite, non-negative number — the shape server-paged
+ * endpoints return (e.g. `{ items, total, limit, offset }`). Anything else
+ * yields `null`, which the runtime treats as "no total": the bound element's
+ * attribute is removed rather than written.
+ */
+function extractResponseTotal(body: unknown): number | null {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return null;
+  }
+  const total = (body as Record<string, unknown>).total;
+  if (
+    typeof total !== "number" ||
+    !Number.isFinite(total) ||
+    total < 0
+  ) {
+    return null;
+  }
+  return total;
+}
+
 /** Per-instance bookkeeping for a mounted REST data source. */
 interface MountedInstanceContext {
   /** The REST data source this instance resolved. */
@@ -540,6 +564,11 @@ export class DataSourceRuntime {
       return;
     }
 
+    // Surface the response envelope's total (e.g. `{ items, total, limit,
+    // offset }`) so server-paged tables can display it. Stale responses are
+    // rejected above and never reach this write.
+    this.applyResponseTotal(context.bindings, element, result.data);
+
     this.updateSchemaStatus(element, dataSource.schemaVersion, result.schemaVersion);
 
     const mapped = extractAndMapRecords(
@@ -573,6 +602,34 @@ export class DataSourceRuntime {
       requestEpoch,
       instanceEpoch
     );
+  }
+
+  /**
+   * Writes the response envelope's total count to elements bound with the
+   * "rows" target, so server-paged tables (e.g. `<ui-table>`) can display it.
+   *
+   * When the parsed body is an object with a finite, non-negative integer
+   * `total`, it is written as `data-bound-total`; otherwise any previous
+   * value is removed so a stale total never survives a newer response that
+   * lacks one. The adapter signature is untouched: the runtime applies this
+   * itself because only it holds the raw response body.
+   */
+  private applyResponseTotal(
+    bindings: ComponentInstance["bindings"],
+    element: HTMLElement,
+    body: unknown
+  ): void {
+    const bindingList = bindings ?? [];
+    if (!bindingList.some((binding) => binding.target === "rows")) {
+      return;
+    }
+
+    const total = extractResponseTotal(body);
+    if (total === null) {
+      element.removeAttribute("data-bound-total");
+      return;
+    }
+    element.setAttribute("data-bound-total", String(total));
   }
 
   /** Marks and announces a response produced from a different source schema. */
